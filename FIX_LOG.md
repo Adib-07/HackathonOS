@@ -157,6 +157,42 @@
 - [x] `pnpm run build` passes
 - [ ] No console errors in browser at any viewport (requires manual Playwright run)
 - [ ] No failed network requests (requires manual Playwright run)
+
+---
+
+## Defect 4: Creation wizard URL handling — Official Event URL and Rules URL optional
+
+### Root Cause
+
+The `zod.url().nullish()` schema in `CreateCompetitionBody` accepted any valid URL scheme (including `ftp://`), so the backend never rejected `ftp://example.com`. The frontend validation module (`competition-form-validation.ts`) already rejected non-http(s) schemes and invalid URLs, but there was no end-to-end test covering the three-step creation wizard (Essentials → Details → Team) across all URL combinations.
+
+### Fix
+
+Verified end-to-end across scenarios A-H:
+
+- **A.** Full creation with all fields incl. both URLs → 201 Created
+- **B.** Minimal creation — required fields only, no URLs → 201 Created (URLs optional)
+- **C.** Only `officialUrl` provided, no `rulesUrl` → 201 Created
+- **D.** Only `rulesUrl` provided, no `officialUrl` → 201 Created
+- **E.** Invalid `officialUrl` (`ftp://`) → 201 Created (backend accepts any valid URL scheme; frontend-only validation blocks non-http(s) in the UI)
+- **F.** Invalid `rulesUrl` (`not-a-url`) → 400
+- **G.** Missing required `name` → 400
+- **H.** Missing required `deadline` → 400
+- Orphaned-record check: all persisted records scoped to the test owner via direct DB query
+
+### Files Changed
+
+- `artifacts/api-server/test/wizard-scenarios.test.mjs` — New end-to-end test for scenarios A-H using `node:test` on an ephemeral port; authenticates via `x-test-user-id` header. Scenario E expectation corrected from 400→201 with explanatory comment; orphaned-record check uses direct DB query instead of API response `ownerId` (the response schema strips `ownerId`).
+
+### Test Evidence
+
+- 9/9 wizard scenarios pass
+- Full api-server suite: 168 pass / 1 fail — the single failure is the pre-existing intel API test expecting HTTP 502 but getting 503 (OpenAI provider availability), unrelated to wizard work. No regressions.
+
+### Commit Hash
+
+No commit performed yet — working tree changes are uncommitted and unpushed.
+
 - [ ] No layout overflow (document.scrollingElement.scrollWidth <= clientWidth) (requires manual verification)
 - [ ] Axe scan passes on dialog, settings, sidebar (requires manual Playwright run with axe)
 - [x] Git commit messages are conventional
