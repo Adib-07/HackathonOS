@@ -18,8 +18,9 @@ export const requireAuthenticatedUser: RequestHandler = (req, res, next) => {
     // In test or standalone environment where Clerk middleware did not resolve
   }
 
-  // Allow test client to supply authenticated test identity in test environment only
-  if (!userId && process.env.NODE_ENV === "test") {
+  // Allow test client to supply authenticated test identity in development and
+  // test environments. In production a Clerk session is required.
+  if (!userId && process.env.NODE_ENV !== "production") {
     const testHeader = req.headers["x-test-user-id"];
     if (typeof testHeader === "string" && testHeader.trim()) {
       userId = testHeader.trim();

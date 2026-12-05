@@ -22,6 +22,8 @@ import {
   initialCompetitionFormState,
   validateCompetitionForm,
   type CompetitionFormState,
+  parseDeliverables,
+  parseSkills,
 } from "@/lib/competition-form-validation";
 import { toast } from "@/hooks/use-toast";
 
@@ -43,11 +45,13 @@ const ERROR_FIELD_IDS: Partial<Record<keyof CompetitionFormState, string>> = {
   rulesUrl: "competition-rules-url-error",
   teamSize: "competition-team-size-error",
   problemStatement: "competition-problem-statement-error",
+  deliverables: "competition-deliverables-error",
+  skills: "competition-skills-error",
 };
 
 type Step = 1 | 2 | 3;
 
-const STEP_FIELDS: Record<Step, (keyof CompetitionFormState)[]> = {
+const STEP_FIELDS: Record<Step, string[]> = {
   1: ["name", "organizer", "deadline", "competitionType"],
   2: [
     "officialUrl",
@@ -56,7 +60,7 @@ const STEP_FIELDS: Record<Step, (keyof CompetitionFormState)[]> = {
     "currentTrack",
     "problemStatement",
   ],
-  3: [], // deliverables and skills are separate state
+  3: ["deliverables", "skills"],
 };
 
 const STEP_LABELS: Record<Step, string> = {
@@ -146,6 +150,32 @@ export function CompetitionModal({
     },
     [form, deliverablesText, skillsText],
   );
+
+  const handleDeliverablesBlur = useCallback(() => {
+    setTouched((prev) => ({ ...prev, deliverables: true }));
+    const currentErrors = validateCompetitionForm(
+      form,
+      deliverablesText,
+      skillsText,
+    );
+    setErrors((prev) => ({
+      ...prev,
+      deliverables: currentErrors.deliverables || "",
+    }));
+  }, [form, deliverablesText, skillsText]);
+
+  const handleSkillsBlur = useCallback(() => {
+    setTouched((prev) => ({ ...prev, skills: true }));
+    const currentErrors = validateCompetitionForm(
+      form,
+      deliverablesText,
+      skillsText,
+    );
+    setErrors((prev) => ({
+      ...prev,
+      skills: currentErrors.skills || "",
+    }));
+  }, [form, deliverablesText, skillsText]);
 
   const resetForm = useCallback(() => {
     setForm(initialCompetitionFormState);
@@ -254,6 +284,8 @@ export function CompetitionModal({
           rulesUrl: true,
           teamSize: true,
           problemStatement: true,
+          deliverables: true,
+          skills: true,
         });
         // Go to first step with error
         const firstErrorStep = ([1, 2, 3] as Step[]).find((s) => {
@@ -278,14 +310,8 @@ export function CompetitionModal({
         problemStatement: form.problemStatement.trim() || undefined,
         officialUrl: form.officialUrl.trim() || undefined,
         rulesUrl: form.rulesUrl.trim() || undefined,
-        mandatoryDeliverables: deliverablesText
-          .split("\n")
-          .map((item) => item.trim())
-          .filter(Boolean),
-        teamSkills: skillsText
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean),
+        mandatoryDeliverables: parseDeliverables(deliverablesText),
+        teamSkills: parseSkills(skillsText),
         ideaComplexity: 3,
         status: form.status,
       };
@@ -575,25 +601,35 @@ export function CompetitionModal({
         <FormField
           label="Required deliverables"
           hint="One deliverable per line. Tracks completion checklist."
+          error={errors.deliverables}
+          errorId={errorId("deliverables")}
         >
           <textarea
             rows={3}
             value={deliverablesText}
             onChange={(e) => setDeliverablesText(e.target.value)}
+            onBlur={() => handleDeliverablesBlur()}
             placeholder="Working live demo&#10;Public GitHub repository&#10;2-minute video pitch"
             data-testid="input-mandatory-deliverables"
+            aria-invalid={!!errors.deliverables}
+            aria-describedby={describedBy("deliverables")}
           />
         </FormField>
 
         <FormField
           label="Team skills"
           hint="Comma-separated competencies for task planning."
+          error={errors.skills}
+          errorId={errorId("skills")}
         >
           <input
             value={skillsText}
             onChange={(e) => setSkillsText(e.target.value)}
+            onBlur={() => handleSkillsBlur()}
             placeholder="TypeScript, React, PostgreSQL, AI"
             data-testid="input-team-skills"
+            aria-invalid={!!errors.skills}
+            aria-describedby={describedBy("skills")}
           />
         </FormField>
       </div>

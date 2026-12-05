@@ -10,6 +10,8 @@ export interface CompetitionFormState {
   officialUrl: string;
   rulesUrl: string;
   status: "preparing" | "active";
+  deliverables: string[];
+  skills: string[];
 }
 
 export const initialCompetitionFormState: CompetitionFormState = {
@@ -24,7 +26,39 @@ export const initialCompetitionFormState: CompetitionFormState = {
   officialUrl: "",
   rulesUrl: "",
   status: "preparing",
+  deliverables: [],
+  skills: [],
 };
+
+// Deliverables constraints (matching backend CompetitionInput schema)
+export const DELIVERABLES_MAX_ITEMS = 50;
+export const DELIVERABLES_MAX_LENGTH = 500;
+export const DELIVERABLES_MIN_LENGTH = 1;
+
+// Skills constraints (matching backend CompetitionInput schema)
+export const SKILLS_MAX_ITEMS = 30;
+export const SKILLS_MAX_LENGTH = 100;
+export const SKILLS_MIN_LENGTH = 1;
+
+/**
+ * Parse newline-separated deliverables text into trimmed, non-empty items.
+ */
+export function parseDeliverables(text: string): string[] {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Parse comma-separated skills text into trimmed, non-empty items.
+ */
+export function parseSkills(text: string): string[] {
+  return text
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
 /**
  * Client-side validation for the competition creation form.
@@ -35,8 +69,8 @@ export const initialCompetitionFormState: CompetitionFormState = {
  */
 export function validateCompetitionForm(
   form: CompetitionFormState,
-  _deliverablesText?: string,
-  _skillsText?: string,
+  deliverablesText?: string,
+  skillsText?: string,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
 
@@ -93,6 +127,46 @@ export function validateCompetitionForm(
   if (form.problemStatement && form.problemStatement.length > 5000) {
     errors.problemStatement =
       "Problem statement must be 5000 characters or less.";
+  }
+
+  // Validate deliverables
+  if (deliverablesText !== undefined) {
+    const deliverables = parseDeliverables(deliverablesText);
+    if (deliverables.length === 0) {
+      errors.deliverables = "At least one required deliverable is required.";
+    } else if (deliverables.length > DELIVERABLES_MAX_ITEMS) {
+      errors.deliverables = `Maximum ${DELIVERABLES_MAX_ITEMS} deliverables allowed.`;
+    } else {
+      for (const item of deliverables) {
+        if (item.length < DELIVERABLES_MIN_LENGTH) {
+          errors.deliverables = "Deliverable items cannot be empty.";
+          break;
+        }
+        if (item.length > DELIVERABLES_MAX_LENGTH) {
+          errors.deliverables = `Each deliverable must be ${DELIVERABLES_MAX_LENGTH} characters or less.`;
+          break;
+        }
+      }
+    }
+  }
+
+  // Validate skills
+  if (skillsText !== undefined) {
+    const skills = parseSkills(skillsText);
+    if (skills.length > SKILLS_MAX_ITEMS) {
+      errors.skills = `Maximum ${SKILLS_MAX_ITEMS} skills allowed.`;
+    } else {
+      for (const item of skills) {
+        if (item.length < SKILLS_MIN_LENGTH) {
+          errors.skills = "Skill items cannot be empty.";
+          break;
+        }
+        if (item.length > SKILLS_MAX_LENGTH) {
+          errors.skills = `Each skill must be ${SKILLS_MAX_LENGTH} characters or less.`;
+          break;
+        }
+      }
+    }
   }
 
   return errors;

@@ -27,12 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Correct unlock tooltip for Retrospective: "Unlocks when Submission is complete or the deadline has passed"
 - Settings link in primary sidebar navigation
 - Component tests for sidebar, workflow page, and settings page (27 Vitest tests)
+- End-to-end creation wizard test (`artifacts/api-server/test/wizard-scenarios.test.mjs`) covering scenarios A-H: full creation, optional URLs, single-URL combinations, invalid URLs, missing required fields, orphaned-record check
 
 ### Changed
 
 - Removed Settings from lifecycle stages (now separate page)
 - Updated workflow library to accept competition deadline for retrospective unlock logic
 - Updated Playwright smoke tests for new lifecycle behavior
+- Creation wizard URL handling verified: Official Event URL and Rules URL are optional across all layers — backend zod schema `zod.url().nullish()`, route `?.trim() || null`, frontend optional field; backend accepts any valid URL scheme (including `ftp://`), while frontend-only validation blocks non-http(s) schemes in the UI
 
 ---
 

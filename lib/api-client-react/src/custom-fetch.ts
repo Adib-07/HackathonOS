@@ -371,6 +371,19 @@ export async function customFetch<T = unknown>(
     }
   }
 
+  // In development, attach a test user ID header so the backend can
+  // authenticate requests without a Clerk session. Opt-in via VITE_TEST_USER_ID.
+  // Production always requires a real Clerk session (the backend rejects this
+  // header when NODE_ENV === "production").
+  if (
+    typeof import.meta.env !== "undefined" &&
+    import.meta.env.DEV &&
+    import.meta.env.VITE_TEST_USER_ID &&
+    !headers.has("x-test-user-id")
+  ) {
+    headers.set("x-test-user-id", import.meta.env.VITE_TEST_USER_ID);
+  }
+
   const requestInfo = { method, url: resolveUrl(input) };
 
   const response = await fetch(input, { ...init, method, headers });
