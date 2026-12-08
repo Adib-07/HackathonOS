@@ -8,7 +8,6 @@ let poolInstance: pg.Pool | null = null;
 let dbInstance: ReturnType<typeof drizzle> | null = null;
 
 function createPool(): pg.Pool {
-  const databaseUrl = process.env.DATABASE_URL;
   const isTest = process.env.NODE_ENV === "test";
   const isCI = process.env.CI === "true";
   const hasTestDatabaseUrl = !!process.env.DATABASE_URL_TEST;
@@ -27,6 +26,11 @@ function createPool(): pg.Pool {
       );
     }
   }
+
+  // In test mode, always connect to the isolated test database.
+  const databaseUrl = isTest
+    ? process.env.DATABASE_URL_TEST
+    : process.env.DATABASE_URL;
 
   if (!databaseUrl) {
     const isProduction = process.env.NODE_ENV === "production";

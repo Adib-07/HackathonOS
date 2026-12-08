@@ -83,7 +83,6 @@ export function CompetitionModal({
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [step, setStep] = useState<Step>(1);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const deadlineInputRef = useRef<HTMLInputElement>(null);
@@ -185,15 +184,14 @@ export function CompetitionModal({
     setTouched({});
     setSubmitAttempted(false);
     setStep(1);
-    setIsSubmitting(false);
     isDirty.current = false;
   }, []);
 
   const handleClose = useCallback(() => {
-    if (createCompetition.isPending || isSubmitting) return;
+    if (createCompetition.isPending) return;
     resetForm();
     onClose();
-  }, [createCompetition.isPending, isSubmitting, resetForm, onClose]);
+  }, [createCompetition.isPending, resetForm, onClose]);
 
   // Validate current step
   const validateStep = useCallback(
@@ -267,7 +265,7 @@ export function CompetitionModal({
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
 
-      if (createCompetition.isPending || isSubmitting) return;
+      if (createCompetition.isPending) return;
 
       // Validate all steps
       const allErrors = validateCompetitionForm(
@@ -296,7 +294,6 @@ export function CompetitionModal({
         return;
       }
 
-      setIsSubmitting(true);
       setSubmitAttempted(true);
 
       const payload: CompetitionInput = {
@@ -336,8 +333,6 @@ export function CompetitionModal({
           description: "Could not create workspace. Please try again.",
           variant: "destructive",
         });
-      } finally {
-        setIsSubmitting(false);
       }
     },
     [
@@ -648,7 +643,7 @@ export function CompetitionModal({
           type="button"
           variant="quiet"
           onClick={handleClose}
-          disabled={createCompetition.isPending || isSubmitting}
+          disabled={createCompetition.isPending}
           data-testid="button-cancel-create"
         >
           Cancel
@@ -659,7 +654,7 @@ export function CompetitionModal({
             type="button"
             variant="secondary"
             onClick={handleBack}
-            disabled={createCompetition.isPending || isSubmitting}
+            disabled={createCompetition.isPending}
             data-testid="button-wizard-back"
           >
             <ChevronLeft size={14} /> Back
@@ -671,11 +666,7 @@ export function CompetitionModal({
             type="button"
             variant={currentStepHasErrors ? "secondary" : "primary"}
             onClick={handleNext}
-            disabled={
-              createCompetition.isPending ||
-              isSubmitting ||
-              currentStepHasErrors
-            }
+            disabled={createCompetition.isPending || currentStepHasErrors}
             data-testid="button-wizard-next"
           >
             Next <ArrowRight size={14} />
@@ -686,12 +677,10 @@ export function CompetitionModal({
           <Button
             type="submit"
             form="competition-create-form"
-            disabled={createCompetition.isPending || isSubmitting}
+            disabled={createCompetition.isPending}
             data-testid="button-submit-create"
-            className={isSubmitting ? "pending" : ""}
           >
-            {isSubmitting ? "Creating…" : "Create workspace"}{" "}
-            <ArrowRight size={14} />
+            Create workspace <ArrowRight size={14} />
           </Button>
         )}
 
@@ -701,7 +690,7 @@ export function CompetitionModal({
             type="submit"
             form="competition-create-form"
             variant="secondary"
-            disabled={createCompetition.isPending || isSubmitting}
+            disabled={createCompetition.isPending}
             data-testid="button-create-now"
           >
             Create now
@@ -753,8 +742,7 @@ export function CompetitionModal({
         {submitAttempted &&
           !createCompetition.isError &&
           Object.keys(errors).length === 0 &&
-          !createCompetition.isPending &&
-          !isSubmitting && (
+          !createCompetition.isPending && (
             <div
               className="form-note"
               role="status"

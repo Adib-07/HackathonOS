@@ -46,6 +46,9 @@ let competitionId = "";
 
 before(async () => {
   process.env.NODE_ENV = "test";
+  // Set a fake API key so the provider is "configured" but unreachable at
+  // runtime -> 502 UPSTREAM_ERROR rather than 503 NOT_CONFIGURED.
+  process.env.OPENAI_API_KEY = "sk-fake-test-key-do-not-use";
   await new Promise((resolve) => {
     server = createServer(app);
     server.listen(0, "127.0.0.1", () => {

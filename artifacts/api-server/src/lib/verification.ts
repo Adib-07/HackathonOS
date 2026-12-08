@@ -34,11 +34,11 @@ export const EVIDENCE_RESULTS = ["passed", "failed"] as const;
 export type EvidenceResult = (typeof EVIDENCE_RESULTS)[number];
 
 /**
- * Where the evidence came from. Only "manual" exists today: the API refuses
- * client-supplied machine provenance because nothing in this codebase runs
- * checks on a user's behalf.
+ * Where the evidence came from. "manual" is recorded by a human; "machine" is
+ * recorded by the server-side evidence collector that runs a project's
+ * verification command on the user's behalf.
  */
-export const EVIDENCE_SOURCES = ["manual"] as const;
+export const EVIDENCE_SOURCES = ["manual", "machine"] as const;
 
 export type EvidenceSource = (typeof EVIDENCE_SOURCES)[number];
 

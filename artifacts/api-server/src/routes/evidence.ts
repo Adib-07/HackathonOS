@@ -1,5 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import { Router, type IRouter } from "express";
+import { z } from "zod";
 import {
   CreateEvidenceBody,
   CreateEvidenceParams,
@@ -15,17 +16,17 @@ import {
   workflowEvidenceTable,
   workflowTasksTable,
 } from "@workspace/db";
-import { EVIDENCE_TYPES } from "../lib/verification";
+import { EVIDENCE_TYPES, EVIDENCE_SOURCES, type EvidenceSource } from "../lib/verification";
+import { collectEvidence, type CollectorOptions } from "../lib/evidence-collector";
 
 const router: IRouter = Router();
 
 /**
- * Evidence is always recorded as manual provenance. Nothing in this codebase
- * runs a user's commands on their behalf, so a client can never claim that a
- * check was executed by a machine. The `source` column exists so a real
- * collector can be introduced later without changing the API contract.
+ * Evidence provenance. "manual" is recorded by a human; "machine" is recorded
+ * by the server-side evidence collector that runs a project's verification
+ * command on the user's behalf.
  */
-const EVIDENCE_SOURCE = "manual";
+const DEFAULT_EVIDENCE_SOURCE: EvidenceSource = "manual";
 
 /** Reject values that look like credentials before they reach the database. */
 const SECRET_PATTERNS: RegExp[] = [
@@ -181,7 +182,98 @@ router.post(
         result: data.result,
         observedAt,
         reviewerNote: data.reviewerNote?.trim() || null,
-        source: EVIDENCE_SOURCE,
+        source: DEFAULT_EVIDENCE_SOURCE,
+        phaseSnapshot: task.phase,
+        verificationMethodSnapshot: task.verificationMethod,
+      })
+      .returning();
+
+    res.status(201).json(CreateEvidenceResponse.parse(created));
+  },
+);
+
+/**
+ * Machine evidence collection endpoint.
+ *
+ * Runs a validated test command on the server, captures the result, and
+ * persists it as machine-sourced TEST_RESULT evidence. The client supplies
+ * the command name (from the allow-list) and optional args; the server
+ * executes it, truncates output, enforces a hard timeout, and records the
+ * outcome.
+ */
+const CollectMachineEvidenceBody = z.object({
+  taskId: z.string().uuid(),
+  commandName: z.string().min(1),
+  args: z.array(z.string().max(200)).max(5).optional(),
+});
+
+router.post(
+  "/competitions/:competitionId/evidence/collect",
+  async (req, res): Promise<void> => {
+    const params = CreateEvidenceParams.safeParse(req.params);
+    const parsed = CollectMachineEvidenceBody.safeParse(req.body);
+    if (!params.success || !parsed.success) {
+      res.status(400).json({ error: "Invalid request." });
+      return;
+    }
+
+    const ownerId = res.locals.userId as string;
+    const task = await findOwnedTask(
+      params.data.competitionId,
+      parsed.data.taskId,
+      ownerId,
+    );
+
+    if (!task) {
+      res.status(404).json({ error: "Task not found." });
+      return;
+    }
+
+    // Validate the command against the allow-list
+    try {
+      const { validateCommandName } = await import("../lib/evidence-collector");
+      validateCommandName(parsed.data.commandName);
+    } catch (err: any) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
+
+    // Execute the command via the collector
+    let result;
+    try {
+      const { collectEvidence: runCollector } = await import("../lib/evidence-collector");
+      result = await runCollector({
+        commandName: parsed.data.commandName,
+        args: parsed.data.args,
+        cwd: process.cwd(),
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: "Collector execution failed.", detail: err.message });
+      return;
+    }
+
+    // Build evidence record from collector output
+    const observedAt = new Date();
+    const summary = result.passed
+      ? `Test command "${result.command}" passed.`
+      : `Test command "${result.command}" failed${result.timedOut ? " (timed out)" : ""}.`;
+
+    const [created] = await db
+      .insert(workflowEvidenceTable)
+      .values({
+        competitionId: task.competitionId,
+        taskId: task.id,
+        taskKey: task.taskKey,
+        type: "TEST_RESULT",
+        summary,
+        sourceUrl: null,
+        commandName: result.command,
+        result: result.passed ? "passed" : "failed",
+        observedAt,
+        reviewerNote: result.timedOut
+          ? "Command timed out and was killed."
+          : result.stderr || null,
+        source: "machine" as EvidenceSource,
         phaseSnapshot: task.phase,
         verificationMethodSnapshot: task.verificationMethod,
       })

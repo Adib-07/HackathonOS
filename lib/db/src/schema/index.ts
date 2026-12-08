@@ -20,4 +20,5 @@
 export * from "./competitions";
 export * from "./evidence";
 export * from "./intel";
+export * from "./teams";
 export * from "./workflow-plans";

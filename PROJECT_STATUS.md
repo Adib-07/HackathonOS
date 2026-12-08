@@ -3,7 +3,7 @@
 Updated: October 22, 2026
 Repository: https://github.com/Adib-07/HackathonOS
 Branch: `main` · Verified commit: `1306a74` (`feat: add competition workspace creation and persistence`)
-Working tree: Phase 5 through Phase 9 changes applied, plus Phase 2 P0 wizard verification (new test file `artifacts/api-server/test/wizard-scenarios.test.mjs`), **not committed and not pushed**.
+Working tree: Phase 5 through Phase 9 changes applied, plus Phase 2 P0 wizard verification (new test file `artifacts/api-server/test/wizard-scenarios.test.mjs`) and Stage 2 team collaboration API (new `artifacts/api-server/test/teams-backend.test.mjs`, 23/23 passing), **not committed and not pushed**.
 
 ## Product goal
 
@@ -94,7 +94,7 @@ This is still not a claim that every planned module is complete. Research automa
 | Migrations             | **Phase 7 added a real migration history.** `lib/db/drizzle/` now holds two reviewed, purely additive SQL files plus `meta/_journal.json`. `drizzle-kit generate` writes them; `drizzle-kit migrate` applies them in order and records each in `drizzle.__drizzle_migrations`. `drizzle-kit push` is no longer the production mechanism.                                                                                        |
 | `push` in automation   | `drizzle-kit push` was previously the only mechanism and it is authoritative — it **removed** an extra column that was not in the schema, so it can drop data on drift. It remains available for local exploration only. **Production must use `migrate`.** Phase 9 changed `scripts/post-merge.sh` to run `migrate:baseline` then `migrate`; a regression test now fails if any deployment path runs `drizzle-kit push` again. |
 | Monorepo compatibility | Preserved. `lib/db` keeps its existing `exports` map, its `drizzle.config.ts` location, and its `push`/`push-force` scripts. `drizzle-kit generate`, `migrate`, and `push` all still resolve the config.                                                                                                                                                                                                                        |
-| Verified schema        | `competitions` (17 columns, `owner_id` indexed with `deadline`), `workflow_plans` (FK to `competitions` with `ON DELETE CASCADE`, unique index on `(competition_id, version)`), `workflow_tasks` (FK to both parents, `ON DELETE CASCADE`), and `workflow_evidence` (16 columns, FK to `competitions` with `ON DELETE CASCADE`, FK to `workflow_tasks` with `ON DELETE SET NULL`).                                              |
+| Verified schema        | `competitions` (17 columns, `owner_id` indexed with `deadline`), `workflow_plans` (FK to `competitions` with `ON DELETE CASCADE`, unique index on `(competition_id, version)`), `workflow_tasks` (FK to both parents, `ON DELETE CASCADE`), and `workflow_evidence` (16 columns, FK to `competitions` with `ON DELETE CASCADE`, FK to `workflow_tasks` with `ON DELETE SET NULL`), `competition_members` (`user_id`, `role`, `status`, FK to `competitions`), `competition_invites` (token hash, role, expires/max/uses, FK to `competitions`), and `share_links` (scope, member_id, FK to `competitions`/`competition_members`). All new tables are purely additive.                                           |
 
 ## Evidence model and API behaviour
 
@@ -333,6 +333,34 @@ Eight new tables, all additive and all scoped to a competition:
 Migration `lib/db/drizzle/0002_add_intel_engine_tables.sql` is reviewed and **purely additive**: only `CREATE TABLE`, `ADD CONSTRAINT`, and `CREATE INDEX`. A scan of all three migration files for `DROP`, `TRUNCATE`, `ALTER COLUMN`, `RENAME`, and `DELETE FROM` returns nothing.
 
 The migration test was extended to assert that all eight tables are created, that `research_findings` is scoped to a competition, and that deleting a competition cascades to its findings. The full migration suite passes against a disposable database that is dropped afterwards.
+
+## Stage 2 — Team Collaboration API
+
+### What was built
+
+Backend team collaboration for competitions: members, invites, role changes, removals, and share links, with role-rank enforcement (`owner` > `lead` > `backend`/`frontend`/`designer`/`pitch`/`member` > `viewer`) and invite-token join flow.
+
+- `GET /api/competitions/:id/members` — list members (404 if not owner/member).
+- `POST /api/competitions/:id/invites` — create an invite (owner/lead only; role must not exceed caller's; `owner` not inviteable → 400).
+- `POST /api/competitions/:id/invites/:inviteId/accept` — accept an invite → active member (409 if already a member).
+- `POST /api/competitions/:id/invites/:inviteId/reject` — reject an invite.
+- `DELETE /api/competitions/:id/invites/:inviteId` — revoke an invite (owner/lead or creator).
+- `DELETE /api/competitions/:id/members/:memberId` — remove a member (owner/lead; cannot remove owner).
+- `PATCH /api/competitions/:id/members/:memberId/role` — change a member's role (owner only; cannot set/escalate to `owner`).
+- `POST /api/competitions/:id/share-links` — generate a share link (member+ role).
+- `DELETE /api/competitions/:id/share-links/:linkId` — revoke a share link.
+- `GET /api/invites/validate/:token`, `GET /api/share-links/validate/:token` — validate tokens.
+- `POST /api/invites/join/:token` — join via invite token (400 expired/revoked/uses-exhausted; 409 already a member).
+
+### Schema and migration
+
+Three new tables, all purely additive, via migration `lib/db/drizzle/0003_add_team_collaboration.sql`: `competition_members`, `competition_invites`, `share_links`. Schema definitions in `lib/db/src/schema/teams.ts`.
+
+### Test evidence
+
+- `artifacts/api-server/test/teams-backend.test.mjs`: 23/23 PASS against isolated `hackathon_os_test` database.
+- No production database touched; safety guards enforced via `scripts/test-guard.mjs`.
+- Changes remain uncommitted and unpushed.
 
 ## Phase 9 — deployment readiness and safe release
 

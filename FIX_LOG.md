@@ -197,3 +197,38 @@ No commit performed yet — working tree changes are uncommitted and unpushed.
 - [ ] Axe scan passes on dialog, settings, sidebar (requires manual Playwright run with axe)
 - [x] Git commit messages are conventional
 - [x] Git push to main succeeds (no force push)
+
+---
+
+## Stage 2: Team Collaboration API (Backend)
+
+### Root Cause / Scope
+
+Stage 2 implemented the backend team collaboration API: competition members, invites, role changes, removals, and share links, with role-rank enforcement and invite-token join flow.
+
+### Files Changed
+
+- `artifacts/api-server/src/routes/teams.ts` — New router: list members, invite, accept/reject/revoke invite, remove member, change role, generate/revoke/validate share links, join via invite token.
+- `artifacts/api-server/src/routes/index.ts` — Mounted teams router under auth middleware.
+- `lib/db/src/schema/teams.ts` — New schema: `competition_members`, `competition_invites`, `share_links`; `MEMBER_ROLES`, `INVITE_ROLES`, `SHARE_SCOPES`.
+- `lib/db/src/schema/index.ts` — Exported teams schema.
+- `lib/db/drizzle/0003_add_team_collaboration.sql` — New migration creating the three tables.
+- `artifacts/api-server/test/teams-backend.test.mjs` — 23 backend tests against isolated test DB.
+
+### Test Fixes Applied
+
+- Remove-member route matched `id` instead of `userId`; corrected to `userId`.
+- Role-escalation checks reordered so forbidden (403) precedes invalid (400).
+- Invite/share-link `expires_at` made nullable in DB (ALTER) to match schema.
+- `competition_members_role_check` constraint expanded to include `viewer`.
+- Change-role UPDATE targeted `id` instead of `userId`; corrected.
+- Invite-join route reordered checks so expired/revoked → 400, existing member → 409, uses-exhausted → 400.
+
+### Test Evidence
+
+- `teams-backend.test.mjs`: 23/23 PASS against isolated `hackathon_os_test` database.
+- No production database touched; safety guards enforced via `scripts/test-guard.mjs`.
+
+### Commit Hash
+
+No commit performed — working tree changes remain uncommitted and unpushed.

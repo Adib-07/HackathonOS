@@ -190,7 +190,7 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   const isProd = process.env.NODE_ENV === "production";
 
   logger.error(
-    { err: err.message, stack: isProd ? undefined : err.stack },
+    { err: err.message, code: (err as any).code, detail: (err as any).detail, constraint: (err as any).constraint, cause: (err as any).cause?.message, stack: isProd ? undefined : err.stack },
     "Unhandled error",
   );
 
@@ -220,6 +220,14 @@ app.use((_req: Request, res: Response) => {
 export default app;
 
 export {
+  collectEvidence,
+  validateCommandName,
+  fingerprintCommand,
+  type CollectorOptions,
+  type CollectorResult,
+} from "./lib/evidence-collector";
+
+export {
   db,
   pool,
   competitionsTable,
@@ -232,4 +240,7 @@ export {
   ideaEvaluationsTable,
   ideaRubricsTable,
   buildBriefsTable,
+  competitionMembersTable,
+  competitionInvitesTable,
+  shareLinksTable,
 } from "@workspace/db";
