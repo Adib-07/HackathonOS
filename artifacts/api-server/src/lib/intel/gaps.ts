@@ -7,7 +7,7 @@
  * questions a team still needs to answer, and the brief keeps a section for
  * open questions rather than pretending they are settled.
  */
-import { normaliseClaimKind, type ClaimKind } from "./claims.ts";
+import { normaliseClaimKind, type ClaimKind, type RequirementCategory } from "./claims.ts";
 import type {
   ExtractedRequirement,
   CompetitionBrief,
@@ -60,11 +60,97 @@ export interface GapAnalysis {
 }
 
 /**
+ * Map a claim kind to how well it establishes a requirement.
+ *
+ * - VERIFIED_FACT and SOURCE_SUPPORTED = the requirement IS established
+ * - INFERENCE = the requirement is PLausible but NOT established
+ * - HYPOTHESIS / UNKNOWN = the requirement is NOT established
+ */
+function claimKindEstablishesRequirement(kind: ClaimKind): "established" | "partial" | "missing" {
+  switch (kind) {
+    case "VERIFIED_FACT":
+      return "established";
+    case "SOURCE_SUPPORTED":
+      return "established";
+    case "INFERENCE":
+      return "partial";
+    case "HYPOTHESIS":
+    case "UNKNOWN":
+    default:
+      return "missing";
+  }
+}
+
+/**
+ * Check whether a requirement is established, partially supported, or missing
+ * based on the given findings and their claim kinds.
+ *
+ * A requirement's support level is capped by its own claim kind:
+ *   - VERIFIED_FACT/SOURCE_SUPPORTED requirement: can be "established" if any finding has established claim kind
+ *   - INFERENCE requirement: max "partial" (cannot be fully established)
+ *   - HYPOTHESIS/UNKNOWN requirement: max "partial" (cannot be fully established)
+ *
+ * The logic is based on claim kinds, not text matching:
+ * - If requirement is established (VERIFIED_FACT/SOURCE_SUPPORTED) and any finding is established (VERIFIED_FACT/SOURCE_SUPPORTED) -> established
+ * - If requirement is established but no finding is established -> partial (requirement exists but no independent source confirms)
+ * - If requirement is partial (INFERENCE) and any finding is established or partial -> partial
+ * - If requirement is partial and no finding supports it -> missing
+ * - If no requirement exists -> missing
+ */
+function classifyRequirementSupport(
+  requirement: ExtractedRequirement,
+  supportingFindingIds: Set<string>,
+  findingsById: Map<string, Awaited<ReturnType<typeof import("./gaps.ts").GapInput["findings"][number]>>>,
+): "established" | "partial" | "missing" {
+  // The requirement's own claim kind sets the CEILING for support
+  const baseKind = claimKindEstablishesRequirement(requirement.claimKind);
+
+  // Check if any supporting finding has established or partial claim kind
+  let hasEstablishedFinding = false;
+  let hasPartialFinding = false;
+
+  for (const findingId of supportingFindingIds) {
+    const finding = findingsById.get(findingId);
+    if (finding) {
+      const findingKind = claimKindEstablishesRequirement(finding.claimKind);
+      if (findingKind === "established") {
+        hasEstablishedFinding = true;
+      } else if (findingKind === "partial") {
+        hasPartialFinding = true;
+      }
+    }
+  }
+
+  // If requirement is established (VERIFIED_FACT or SOURCE_SUPPORTED)
+  if (baseKind === "established") {
+    // Fully established if any finding also has established claim kind
+    if (hasEstablishedFinding) {
+      return "established";
+    }
+    // Partial if requirement exists but no finding independently confirms it
+    if (supportingFindingIds.size > 0 || hasPartialFinding) {
+      return "partial";
+    }
+    return "missing";
+  }
+
+  // Requirement is partial (INFERENCE) or missing (HYPOTHESIS/UNKNOWN)
+  // Can never be fully established - max is partial
+  if (hasEstablishedFinding || hasPartialFinding) {
+    return "partial";
+  }
+  return "missing";
+}
+
+/**
  * Build a deterministic gap analysis from the research findings.
  *
  * This is a conservative first pass. It reports what the retrieved sources
  * actually say and explicitly states where the evidence stops, rather than
- * asserting that a gap exists because nobody was found.
+ * asserting that a gap exists because nobody was found. Gap support levels
+ * are classified as ESTABLISHED, PARTIALLY_SUPPORTED, or MISSING based on
+ * whether the findings compare against CORE_PROBLEM, TARGET_USERS, and
+ * MANDATORY_DELIVERABLES requirements.
  */
 export function buildDeterministicGaps(input: GapInput): GapAnalysis {
   const { findings, requirements, brief } = input;
@@ -73,12 +159,25 @@ export function buildDeterministicGaps(input: GapInput): GapAnalysis {
   const evidenceGaps: string[] = [];
   const nextInvestigations: string[] = [];
 
+  // Index findings by ID for lookup
+  const findingsById = new Map(
+    findings.map((f) => [f.id, f]) as [string, typeof findings[number]],
+  );
+
   const problemRequirement = requirements.find(
     (requirement) => requirement.category === "CORE_PROBLEM",
   );
   const targetRequirement = requirements.find(
     (requirement) => requirement.category === "TARGET_USERS",
   );
+  const mandatoryDeliverableRequirements = requirements.filter(
+    (requirement) => requirement.category === "MANDATORY_DELIVERABLES",
+  );
+
+  // Variables to track overall support across all findings (for evidenceGaps summary)
+  let overallCoreProblemSupport: "established" | "partial" | "missing" = "missing";
+  let overallTargetUsersSupport: "established" | "partial" | "missing" = "missing";
+  let overallMandatoryDeliverablesSupport: ("established" | "partial" | "missing")[] = [];
 
   if (findings.length === 0) {
     return {
@@ -95,6 +194,67 @@ export function buildDeterministicGaps(input: GapInput): GapAnalysis {
   }
 
   for (const finding of findings) {
+    // Collect supporting finding IDs and classify requirement support
+    const supportingFindingIds: string[] = [finding.id];
+
+    // Classify support for CORE_PROBLEM
+    let coreProblemSupport: "established" | "partial" | "missing" = "missing";
+    if (problemRequirement) {
+      coreProblemSupport = classifyRequirementSupport(
+        problemRequirement,
+        new Set(supportingFindingIds),
+        findingsById,
+      );
+    }
+
+    // Classify support for TARGET_USERS
+    let targetUsersSupport: "established" | "partial" | "missing" = "missing";
+    if (targetRequirement) {
+      targetUsersSupport = classifyRequirementSupport(
+        targetRequirement,
+        new Set(supportingFindingIds),
+        findingsById,
+      );
+    }
+
+    // Classify support for MANDATORY_DELIVERABLES
+    let mandatoryDeliverablesSupport: ("established" | "partial" | "missing")[] = [];
+    if (mandatoryDeliverableRequirements.length > 0) {
+      mandatoryDeliverablesSupport = mandatoryDeliverableRequirements.map((req) =>
+        classifyRequirementSupport(req, new Set(supportingFindingIds), findingsById),
+      );
+    }
+
+    // Determine overall support for this finding (WORST case across categories that HAVE requirements)
+    // A gap is only as strong as its weakest supporting requirement
+    const supports: ("established" | "partial" | "missing")[] = [];
+    if (problemRequirement) supports.push(coreProblemSupport);
+    if (targetRequirement) supports.push(targetUsersSupport);
+    supports.push(...mandatoryDeliverablesSupport);
+    // If no requirements exist, the gap is missing (nothing to compare against)
+    let overallSupport: "established" | "partial" | "missing" =
+      supports.length === 0 ? "missing" : "established";
+    if (supports.some((s) => s === "missing")) {
+      overallSupport = "missing";
+    } else if (supports.some((s) => s === "partial")) {
+      overallSupport = "partial";
+    }
+
+    // Track overall support across all findings (best case per category)
+    if (coreProblemSupport === "established") overallCoreProblemSupport = "established";
+    else if (coreProblemSupport === "partial" && overallCoreProblemSupport === "missing") overallCoreProblemSupport = "partial";
+
+    if (targetUsersSupport === "established") overallTargetUsersSupport = "established";
+    else if (targetUsersSupport === "partial" && overallTargetUsersSupport === "missing") overallTargetUsersSupport = "partial";
+
+    if (mandatoryDeliverablesSupport.length > 0) {
+      for (const s of mandatoryDeliverablesSupport) {
+        if (s === "established") overallMandatoryDeliverablesSupport.push("established");
+        else if (s === "partial" && !overallMandatoryDeliverablesSupport.includes("established")) overallMandatoryDeliverablesSupport.push("partial");
+        else if (s === "missing" && !overallMandatoryDeliverablesSupport.includes("established") && !overallMandatoryDeliverablesSupport.includes("partial")) overallMandatoryDeliverablesSupport.push("missing");
+      }
+    }
+
     gaps.push({
       need:
         problemRequirement?.text ??
@@ -104,18 +264,44 @@ export function buildDeterministicGaps(input: GapInput): GapAnalysis {
       supportingFindingIds: [finding.id],
       existingApproaches: finding.title,
       insufficiency:
-        "Whether this existing approach is insufficient has not been established. The retrieved source describes the approach but does not compare it against the recorded requirements.",
+        overallSupport === "established"
+          ? ""
+          : overallSupport === "partial"
+            ? "Some requirements are partially supported by the retrieved sources, but key aspects remain unestablished."
+            : "Whether this existing approach is insufficient has not been established. The retrieved source describes the approach but does not compare it against the recorded requirements.",
       opportunity: `A possible opening around ${finding.title}, to be confirmed against the official rules.`,
       risks: [
         "The retrieved source may not be representative of the space.",
         "The competition's judging criteria are not recorded, so alignment cannot be judged yet.",
-      ],
+        overallSupport === "missing"
+          ? "No requirement from the competition brief has been established against this approach."
+          : overallSupport === "partial"
+            ? "Some requirements need confirmation against the official rules and judging criteria."
+            : "",
+      ].filter(Boolean),
       claimKind: finding.claimKind,
+      // Add support level metadata
+      supportLevel:
+        overallSupport === "established"
+          ? "ESTABLISHED"
+          : overallSupport === "partial"
+            ? "PARTIALLY_SUPPORTED"
+            : "MISSING",
     });
   }
 
+  // Determine final support levels for evidence gaps
+  const finalCoreSupport = overallCoreProblemSupport;
+  const finalTargetSupport = overallTargetUsersSupport;
+  const finalMandatorySupport = overallMandatoryDeliverablesSupport.length > 0
+    ? overallMandatoryDeliverablesSupport
+    : ["not applicable"];
+
   evidenceGaps.push(
-    `${findings.length} source${findings.length === 1 ? " was" : "s were"} retrieved, but no source was compared against the recorded requirements.`,
+    `${findings.length} source${findings.length === 1 ? " was" : "s were"} retrieved. ` +
+      `Core problem support: ${finalCoreSupport}. ` +
+      `Target users support: ${finalTargetSupport}. ` +
+      `Mandatory deliverables support: ${finalMandatorySupport.join(", ")}.`,
   );
   evidenceGaps.push(
     "No competitor analysis was performed, so no claim is made about which competitors exist.",
@@ -130,6 +316,7 @@ export function buildDeterministicGaps(input: GapInput): GapAnalysis {
     "Read the official rules and judging criteria and record them on the competition.",
     "Open each retrieved source and confirm it still says what the summary says.",
     "Search specifically for the two or three approaches closest to your idea and note what each does not do.",
+    "For each gap, determine whether the existing approach fully satisfies, partially satisfies, or fails to meet the competition's CORE_PROBLEM, TARGET_USERS, and MANDATORY_DELIVERABLES requirements.",
   );
 
   return { gaps, evidenceGaps, nextInvestigations, method: "DETERMINISTIC" };

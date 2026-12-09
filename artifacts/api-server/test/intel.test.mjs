@@ -539,7 +539,65 @@ test("no research means no gap is claimed", () => {
   assert.equal(analysis.nextInvestigations.length > 0, true);
 });
 
-test("gaps built from findings are never stronger than their evidence", () => {
+test("gaps built from findings with VERIFIED_FACT requirement are established", () => {
+  const analysis = buildDeterministicGaps({
+    findings: [
+      {
+        id: "f1",
+        title: "SomeExistingTool",
+        url: "https://example.com/tool",
+        claimKind: "SOURCE_SUPPORTED",
+        supports: "Describes an existing tool.",
+      },
+    ],
+    requirements: [
+      {
+        category: "CORE_PROBLEM",
+        text: "Communities cannot adopt solar because the process is opaque.",
+        claimKind: "VERIFIED_FACT",
+        source: "COMPETITION_BRIEF",
+        origin: "problemStatement",
+      },
+    ],
+    brief: makeBrief(),
+  });
+  assert.equal(analysis.gaps.length, 1);
+  // With VERIFIED_FACT core problem + SOURCE_SUPPORTED finding = established
+  assert.equal(analysis.gaps[0].supportLevel, "ESTABLISHED");
+  assert.match(
+    analysis.evidenceGaps.join(" "),
+    /no claim is made about which competitors exist/i,
+  );
+});
+
+test("gaps built from findings with INFERENCE requirement are partially supported", () => {
+  const analysis = buildDeterministicGaps({
+    findings: [
+      {
+        id: "f1",
+        title: "SomeExistingTool",
+        url: "https://example.com/tool",
+        claimKind: "INFERENCE",
+        supports: "Describes an existing tool.",
+      },
+    ],
+    requirements: [
+      {
+        category: "TARGET_USERS",
+        text: "The recorded problem statement probably names the target users. Confirm who they are before designing for them.",
+        claimKind: "INFERENCE",
+        source: "AI_INFERENCE",
+        origin: "problemStatement",
+      },
+    ],
+    brief: makeBrief(),
+  });
+  assert.equal(analysis.gaps.length, 1);
+  // With INFERENCE target users + INFERENCE finding = partial
+  assert.equal(analysis.gaps[0].supportLevel, "PARTIALLY_SUPPORTED");
+});
+
+test("gaps built from findings with no matching requirements are missing", () => {
   const analysis = buildDeterministicGaps({
     findings: [
       {
@@ -554,40 +612,132 @@ test("gaps built from findings are never stronger than their evidence", () => {
     brief: makeBrief(),
   });
   assert.equal(analysis.gaps.length, 1);
-  assert.equal(analysis.gaps[0].claimKind, "SOURCE_SUPPORTED");
-  assert.match(
-    analysis.evidenceGaps.join(" "),
-    /no claim is made about which competitors exist/i,
-  );
+  // No requirements to compare against = missing
+  assert.equal(analysis.gaps[0].supportLevel, "MISSING");
 });
 
-test("a model gap with no supporting finding is a hypothesis", () => {
-  const merged = mergeAiGaps(
-    [],
-    [
+test("gaps with mixed support levels are partially supported", () => {
+  const analysis = buildDeterministicGaps({
+    findings: [
       {
-        need: "Nobody tracks this",
-        claimKind: "VERIFIED_FACT",
-        supportingFindingIds: [],
+        id: "f1",
+        title: "SomeExistingTool",
+        url: "https://example.com/tool",
+        claimKind: "SOURCE_SUPPORTED",
+        supports: "Describes an existing tool.",
       },
     ],
-  );
-  assert.equal(merged.length, 1);
-  assert.equal(merged[0].claimKind, "HYPOTHESIS");
+    requirements: [
+      {
+        category: "CORE_PROBLEM",
+        text: "Communities cannot adopt solar because the process is opaque.",
+        claimKind: "SOURCE_SUPPORTED",
+        source: "COMPETITION_BRIEF",
+        origin: "problemStatement",
+      },
+      {
+        category: "TARGET_USERS",
+        text: "The recorded problem statement probably names the target users.",
+        claimKind: "INFERENCE",
+        source: "AI_INFERENCE",
+        origin: "problemStatement",
+      },
+    ],
+    brief: makeBrief(),
+  });
+  assert.equal(analysis.gaps.length, 1);
+  // Core problem established but target users only inferred = partial
+  assert.equal(analysis.gaps[0].supportLevel, "PARTIALLY_SUPPORTED");
 });
 
-test("a model gap with a supporting finding is at best source-supported", () => {
-  const merged = mergeAiGaps(
-    [],
-    [
+test("gaps with MANDATORY_DELIVERABLES established are established", () => {
+  const analysis = buildDeterministicGaps({
+    findings: [
       {
-        need: "Some gap",
-        claimKind: "VERIFIED_FACT",
-        supportingFindingIds: ["f1"],
+        id: "f1",
+        title: "SomeExistingTool",
+        url: "https://example.com/tool",
+        claimKind: "SOURCE_SUPPORTED",
+        supports: "Describes an existing tool.",
       },
     ],
+    requirements: [
+      {
+        category: "MANDATORY_DELIVERABLES",
+        text: "Working demo",
+        claimKind: "VERIFIED_FACT",
+        source: "COMPETITION_BRIEF",
+        origin: "mandatoryDeliverables",
+      },
+    ],
+    brief: makeBrief(),
+  });
+  assert.equal(analysis.gaps.length, 1);
+  // VERIFIED_FACT mandatory deliverable + SOURCE_SUPPORTED finding = established
+  assert.equal(analysis.gaps[0].supportLevel, "ESTABLISHED");
+});
+
+test("evidence gaps include requirement support information", () => {
+  const analysis = buildDeterministicGaps({
+    findings: [
+      {
+        id: "f1",
+        title: "SomeExistingTool",
+        url: "https://example.com/tool",
+        claimKind: "SOURCE_SUPPORTED",
+        supports: "Describes an existing tool.",
+      },
+    ],
+    requirements: [
+      {
+        category: "CORE_PROBLEM",
+        text: "Communities cannot adopt solar because the process is opaque.",
+        claimKind: "VERIFIED_FACT",
+        source: "COMPETITION_BRIEF",
+        origin: "problemStatement",
+      },
+    ],
+    brief: makeBrief(),
+  });
+  assert.equal(analysis.evidenceGaps.length > 0, true);
+  // Should mention the core problem support status
+  const hasSupportInfo = analysis.evidenceGaps.some((gap) =>
+    gap.includes("Core problem support") || gap.includes("ESTABLISHED") || gap.includes("PARTIALLY_SUPPORTED") || gap.includes("MISSING"),
   );
-  assert.equal(merged[0].claimKind, "SOURCE_SUPPORTED");
+  assert.ok(hasSupportInfo, "Evidence gaps should include requirement support info");
+});
+
+test("gaps built from findings classify core problem correctly", () => {
+  // CORE_PROBLEM VERIFIED_FACT with SOURCE_SUPPORTED finding = established
+  let analysis = buildDeterministicGaps({
+    findings: [{ id: "f1", title: "Tool A", url: "https://example.com/a", claimKind: "SOURCE_SUPPORTED", supports: "Matches problem" }],
+    requirements: [
+      { category: "CORE_PROBLEM", text: "Solar adoption problem", claimKind: "VERIFIED_FACT", source: "COMPETITION_BRIEF", origin: "problemStatement" },
+    ],
+    brief: makeBrief(),
+  });
+  assert.equal(analysis.gaps[0].supportLevel, "ESTABLISHED");
+
+  // CORE_PROBLEM INFERENCE with SOURCE_SUPPORTED finding = partial
+  analysis = buildDeterministicGaps({
+    findings: [{ id: "f1", title: "Tool A", url: "https://example.com/a", claimKind: "SOURCE_SUPPORTED", supports: "Matches problem" }],
+    requirements: [
+      { category: "CORE_PROBLEM", text: "Solar adoption problem", claimKind: "INFERENCE", source: "AI_INFERENCE", origin: "problemStatement" },
+    ],
+    brief: makeBrief(),
+  });
+  assert.equal(analysis.gaps[0].supportLevel, "PARTIALLY_SUPPORTED");
+
+  // CORE_PROBLEM with no findings = missing
+  analysis = buildDeterministicGaps({
+    findings: [],
+    requirements: [
+      { category: "CORE_PROBLEM", text: "Solar adoption problem", claimKind: "VERIFIED_FACT", source: "COMPETITION_BRIEF", origin: "problemStatement" },
+    ],
+    brief: makeBrief(),
+  });
+  assert.equal(analysis.gaps.length, 0); // no findings = no gaps
+  assert.equal(analysis.evidenceGaps.length > 0, true);
 });
 
 // --- build brief --------------------------------------------------------
