@@ -168,11 +168,14 @@ test("Invalid invite role returns 400", async () => {
 
 test("Accepting an invite makes the user an active member", async () => {
   const compId = await createCompetition(ownerId);
-  const createRes = await fetch(`${baseUrl}/api/competitions/${compId}/invites`, {
-    method: "POST",
-    headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "viewer@example.com", role: "viewer" }),
-  });
+  const createRes = await fetch(
+    `${baseUrl}/api/competitions/${compId}/invites`,
+    {
+      method: "POST",
+      headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "viewer@example.com", role: "viewer" }),
+    },
+  );
   const { token, invite } = await createRes.json();
 
   const validateRes = await fetch(`${baseUrl}/api/invites/validate/${token}`, {
@@ -206,11 +209,14 @@ test("Accepting an invite makes the user an active member", async () => {
 
 test("Joining an already-used invite returns 409", async () => {
   const compId = await createCompetition(ownerId);
-  const createRes = await fetch(`${baseUrl}/api/competitions/${compId}/invites`, {
-    method: "POST",
-    headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "dup@example.com", role: "member" }),
-  });
+  const createRes = await fetch(
+    `${baseUrl}/api/competitions/${compId}/invites`,
+    {
+      method: "POST",
+      headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "dup@example.com", role: "member" }),
+    },
+  );
   const { token } = await createRes.json();
 
   await fetch(`${baseUrl}/api/invites/join/${token}`, {
@@ -227,11 +233,14 @@ test("Joining an already-used invite returns 409", async () => {
 
 test("Rejecting an invite returns ok", async () => {
   const compId = await createCompetition(ownerId);
-  const createRes = await fetch(`${baseUrl}/api/competitions/${compId}/invites`, {
-    method: "POST",
-    headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "reject@example.com", role: "member" }),
-  });
+  const createRes = await fetch(
+    `${baseUrl}/api/competitions/${compId}/invites`,
+    {
+      method: "POST",
+      headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "reject@example.com", role: "member" }),
+    },
+  );
   const { invite } = await createRes.json();
 
   const res = await fetch(
@@ -245,11 +254,14 @@ test("Rejecting an invite returns ok", async () => {
 
 test("Owner can revoke an invite", async () => {
   const compId = await createCompetition(ownerId);
-  const createRes = await fetch(`${baseUrl}/api/competitions/${compId}/invites`, {
-    method: "POST",
-    headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "revoke@example.com", role: "member" }),
-  });
+  const createRes = await fetch(
+    `${baseUrl}/api/competitions/${compId}/invites`,
+    {
+      method: "POST",
+      headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "revoke@example.com", role: "member" }),
+    },
+  );
   const { invite } = await createRes.json();
 
   const res = await fetch(
@@ -267,11 +279,14 @@ test("Non-owner/non-lead cannot revoke another's invite (403)", async () => {
     role: "member",
     status: "active",
   });
-  const createRes = await fetch(`${baseUrl}/api/competitions/${compId}/invites`, {
-    method: "POST",
-    headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "x@example.com", role: "member" }),
-  });
+  const createRes = await fetch(
+    `${baseUrl}/api/competitions/${compId}/invites`,
+    {
+      method: "POST",
+      headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "x@example.com", role: "member" }),
+    },
+  );
   const { invite } = await createRes.json();
 
   const res = await fetch(
@@ -430,11 +445,14 @@ test("Viewer cannot generate a share link (403)", async () => {
 
 test("Validating a share link returns valid", async () => {
   const compId = await createCompetition(ownerId);
-  const createRes = await fetch(`${baseUrl}/api/competitions/${compId}/share-links`, {
-    method: "POST",
-    headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
-    body: JSON.stringify({ scope: "my_tasks" }),
-  });
+  const createRes = await fetch(
+    `${baseUrl}/api/competitions/${compId}/share-links`,
+    {
+      method: "POST",
+      headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
+      body: JSON.stringify({ scope: "my_tasks" }),
+    },
+  );
   const { token } = await createRes.json();
 
   const res = await fetch(`${baseUrl}/api/share-links/validate/${token}`, {
@@ -448,11 +466,14 @@ test("Validating a share link returns valid", async () => {
 
 test("Owner can revoke a share link", async () => {
   const compId = await createCompetition(ownerId);
-  const createRes = await fetch(`${baseUrl}/api/competitions/${compId}/share-links`, {
-    method: "POST",
-    headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
-    body: JSON.stringify({ scope: "read_only_plan" }),
-  });
+  const createRes = await fetch(
+    `${baseUrl}/api/competitions/${compId}/share-links`,
+    {
+      method: "POST",
+      headers: { ...authHeaders(ownerId), "Content-Type": "application/json" },
+      body: JSON.stringify({ scope: "read_only_plan" }),
+    },
+  );
   const { link } = await createRes.json();
 
   const res = await fetch(

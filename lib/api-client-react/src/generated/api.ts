@@ -20,6 +20,7 @@ import type {
   AnalysisResponse,
   BadRequestResponse,
   Competition,
+  CompetitionDeletion,
   CompetitionInput,
   CompetitionUpdate,
   CreateBrief201,
@@ -47,6 +48,7 @@ import type {
   ResearchResponse,
   RubricRequest,
   SaveRubric200,
+  TaskInput,
   TaskUpdate,
   UnauthorizedResponse,
   UpdateRequirement200,
@@ -637,6 +639,223 @@ export const useUpdateCompetition = <
   TContext
 > => {
   return useMutation(getUpdateCompetitionMutationOptions(options));
+};
+
+export const getDeleteCompetitionUrl = (competitionId: string) => {
+  return `/api/competitions/${competitionId}`;
+};
+
+/**
+ * Deletes the competition and cascades to its plans, tasks, evidence, teams, invites, shares, and intel records.
+ * @summary Delete a competition workspace
+ */
+export const deleteCompetition = async (
+  competitionId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<CompetitionDeletion> => {
+  return customFetch<CompetitionDeletion>(
+    getDeleteCompetitionUrl(competitionId),
+    {
+      ...options,
+      method: "DELETE",
+    },
+  );
+};
+
+export const getDeleteCompetitionMutationKey = () =>
+  ["deleteCompetition"] as const;
+
+export const getDeleteCompetitionMutationOptions = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCompetition>>,
+    TError,
+    DeleteCompetitionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteCompetition>>,
+  TError,
+  DeleteCompetitionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteCompetitionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteCompetition>>,
+    DeleteCompetitionMutationVariables
+  > = (props) => {
+    const { competitionId } = props ?? {};
+
+    return deleteCompetition(competitionId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteCompetitionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteCompetition>>
+>;
+
+export type DeleteCompetitionMutationError = ErrorType<
+  UnauthorizedResponse | NotFoundResponse
+>;
+export type DeleteCompetitionMutationVariables = { competitionId: string };
+
+/**
+ * @summary Delete a competition workspace
+ */
+export const useDeleteCompetition = <
+  TError = ErrorType<UnauthorizedResponse | NotFoundResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCompetition>>,
+    TError,
+    DeleteCompetitionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteCompetition>>,
+  TError,
+  DeleteCompetitionMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteCompetitionMutationOptions(options));
+};
+
+export const getCreateTaskUrl = (competitionId: string) => {
+  return `/api/competitions/${competitionId}/tasks`;
+};
+
+/**
+ * @summary Create an ad-hoc task on the current plan
+ */
+export const createTask = async (
+  competitionId: string,
+  taskInput: TaskInput,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<PlanTask> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit["headers"]>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<
+      string | readonly string[] | undefined
+    >(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return customFetch<PlanTask>(getCreateTaskUrl(competitionId), {
+    ...options,
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...getHeaders(options?.headers),
+    },
+    body: JSON.stringify(taskInput),
+  });
+};
+
+export const getCreateTaskMutationKey = () => ["createTask"] as const;
+
+export const getCreateTaskMutationOptions = <
+  TError = ErrorType<
+    BadRequestResponse | UnauthorizedResponse | NotFoundResponse
+  >,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createTask>>,
+    TError,
+    CreateTaskMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createTask>>,
+  TError,
+  CreateTaskMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateTaskMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createTask>>,
+    CreateTaskMutationVariables
+  > = (props) => {
+    const { competitionId, data } = props ?? {};
+
+    return createTask(competitionId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateTaskMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createTask>>
+>;
+export type CreateTaskMutationBody = BodyType<TaskInput>;
+export type CreateTaskMutationError = ErrorType<
+  BadRequestResponse | UnauthorizedResponse | NotFoundResponse
+>;
+export type CreateTaskMutationVariables = {
+  competitionId: string;
+  data: BodyType<TaskInput>;
+};
+
+/**
+ * @summary Create an ad-hoc task on the current plan
+ */
+export const useCreateTask = <
+  TError = ErrorType<
+    BadRequestResponse | UnauthorizedResponse | NotFoundResponse
+  >,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createTask>>,
+    TError,
+    CreateTaskMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof createTask>>,
+  TError,
+  CreateTaskMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateTaskMutationOptions(options));
 };
 
 export const getListPlanVersionsUrl = (competitionId: string) => {

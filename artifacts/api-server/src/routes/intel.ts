@@ -681,6 +681,7 @@ router.post(
           opportunity: gap.opportunity,
           risks: gap.risks,
           claimKind: gap.claimKind,
+          supportLevel: gap.supportLevel,
           evidenceGaps: deterministic.evidenceGaps,
           nextInvestigations: deterministic.nextInvestigations,
         })),

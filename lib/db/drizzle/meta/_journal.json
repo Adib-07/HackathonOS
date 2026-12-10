@@ -22,6 +22,20 @@
       "when": 1792664601259,
       "tag": "0002_add_intel_engine_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792664601260,
+      "tag": "0003_add_team_collaboration",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792664601261,
+      "tag": "0004_add_research_gap_support_level",
+      "breakpoints": true
     }
   ]
 }

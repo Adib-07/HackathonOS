@@ -7,7 +7,11 @@
  * questions a team still needs to answer, and the brief keeps a section for
  * open questions rather than pretending they are settled.
  */
-import { normaliseClaimKind, type ClaimKind, type RequirementCategory } from "./claims.ts";
+import {
+  normaliseClaimKind,
+  type ClaimKind,
+  type RequirementCategory,
+} from "./claims.ts";
 import type {
   ExtractedRequirement,
   CompetitionBrief,
@@ -46,6 +50,8 @@ export interface Gap {
   risks: string[];
   /** How well supported this gap is. */
   claimKind: ClaimKind;
+  /** How well the gap's support levels hold up. */
+  supportLevel: "ESTABLISHED" | "PARTIALLY_SUPPORTED" | "MISSING";
 }
 
 export interface GapAnalysis {
@@ -66,7 +72,9 @@ export interface GapAnalysis {
  * - INFERENCE = the requirement is PLausible but NOT established
  * - HYPOTHESIS / UNKNOWN = the requirement is NOT established
  */
-function claimKindEstablishesRequirement(kind: ClaimKind): "established" | "partial" | "missing" {
+function claimKindEstablishesRequirement(
+  kind: ClaimKind,
+): "established" | "partial" | "missing" {
   switch (kind) {
     case "VERIFIED_FACT":
       return "established";
@@ -100,7 +108,7 @@ function claimKindEstablishesRequirement(kind: ClaimKind): "established" | "part
 function classifyRequirementSupport(
   requirement: ExtractedRequirement,
   supportingFindingIds: Set<string>,
-  findingsById: Map<string, Awaited<ReturnType<typeof import("./gaps.ts").GapInput["findings"][number]>>>,
+  findingsById: Map<string, GapInput["findings"][number]>,
 ): "established" | "partial" | "missing" {
   // The requirement's own claim kind sets the CEILING for support
   const baseKind = claimKindEstablishesRequirement(requirement.claimKind);
@@ -161,7 +169,10 @@ export function buildDeterministicGaps(input: GapInput): GapAnalysis {
 
   // Index findings by ID for lookup
   const findingsById = new Map(
-    findings.map((f) => [f.id, f]) as [string, typeof findings[number]],
+    findings.map((f) => [f.id, f]) as readonly [
+      string,
+      (typeof findings)[number],
+    ][],
   );
 
   const problemRequirement = requirements.find(
@@ -175,9 +186,13 @@ export function buildDeterministicGaps(input: GapInput): GapAnalysis {
   );
 
   // Variables to track overall support across all findings (for evidenceGaps summary)
-  let overallCoreProblemSupport: "established" | "partial" | "missing" = "missing";
-  let overallTargetUsersSupport: "established" | "partial" | "missing" = "missing";
-  let overallMandatoryDeliverablesSupport: ("established" | "partial" | "missing")[] = [];
+  let overallCoreProblemSupport: "established" | "partial" | "missing" =
+    "missing";
+  let overallTargetUsersSupport: "established" | "partial" | "missing" =
+    "missing";
+  let overallMandatoryDeliverablesSupport: (
+    "established" | "partial" | "missing"
+  )[] = [];
 
   if (findings.length === 0) {
     return {
@@ -218,10 +233,17 @@ export function buildDeterministicGaps(input: GapInput): GapAnalysis {
     }
 
     // Classify support for MANDATORY_DELIVERABLES
-    let mandatoryDeliverablesSupport: ("established" | "partial" | "missing")[] = [];
+    let mandatoryDeliverablesSupport: (
+      "established" | "partial" | "missing"
+    )[] = [];
     if (mandatoryDeliverableRequirements.length > 0) {
-      mandatoryDeliverablesSupport = mandatoryDeliverableRequirements.map((req) =>
-        classifyRequirementSupport(req, new Set(supportingFindingIds), findingsById),
+      mandatoryDeliverablesSupport = mandatoryDeliverableRequirements.map(
+        (req) =>
+          classifyRequirementSupport(
+            req,
+            new Set(supportingFindingIds),
+            findingsById,
+          ),
       );
     }
 
@@ -241,17 +263,37 @@ export function buildDeterministicGaps(input: GapInput): GapAnalysis {
     }
 
     // Track overall support across all findings (best case per category)
-    if (coreProblemSupport === "established") overallCoreProblemSupport = "established";
-    else if (coreProblemSupport === "partial" && overallCoreProblemSupport === "missing") overallCoreProblemSupport = "partial";
+    if (coreProblemSupport === "established")
+      overallCoreProblemSupport = "established";
+    else if (
+      coreProblemSupport === "partial" &&
+      overallCoreProblemSupport === "missing"
+    )
+      overallCoreProblemSupport = "partial";
 
-    if (targetUsersSupport === "established") overallTargetUsersSupport = "established";
-    else if (targetUsersSupport === "partial" && overallTargetUsersSupport === "missing") overallTargetUsersSupport = "partial";
+    if (targetUsersSupport === "established")
+      overallTargetUsersSupport = "established";
+    else if (
+      targetUsersSupport === "partial" &&
+      overallTargetUsersSupport === "missing"
+    )
+      overallTargetUsersSupport = "partial";
 
     if (mandatoryDeliverablesSupport.length > 0) {
       for (const s of mandatoryDeliverablesSupport) {
-        if (s === "established") overallMandatoryDeliverablesSupport.push("established");
-        else if (s === "partial" && !overallMandatoryDeliverablesSupport.includes("established")) overallMandatoryDeliverablesSupport.push("partial");
-        else if (s === "missing" && !overallMandatoryDeliverablesSupport.includes("established") && !overallMandatoryDeliverablesSupport.includes("partial")) overallMandatoryDeliverablesSupport.push("missing");
+        if (s === "established")
+          overallMandatoryDeliverablesSupport.push("established");
+        else if (
+          s === "partial" &&
+          !overallMandatoryDeliverablesSupport.includes("established")
+        )
+          overallMandatoryDeliverablesSupport.push("partial");
+        else if (
+          s === "missing" &&
+          !overallMandatoryDeliverablesSupport.includes("established") &&
+          !overallMandatoryDeliverablesSupport.includes("partial")
+        )
+          overallMandatoryDeliverablesSupport.push("missing");
       }
     }
 
@@ -293,9 +335,10 @@ export function buildDeterministicGaps(input: GapInput): GapAnalysis {
   // Determine final support levels for evidence gaps
   const finalCoreSupport = overallCoreProblemSupport;
   const finalTargetSupport = overallTargetUsersSupport;
-  const finalMandatorySupport = overallMandatoryDeliverablesSupport.length > 0
-    ? overallMandatoryDeliverablesSupport
-    : ["not applicable"];
+  const finalMandatorySupport =
+    overallMandatoryDeliverablesSupport.length > 0
+      ? overallMandatoryDeliverablesSupport
+      : ["not applicable"];
 
   evidenceGaps.push(
     `${findings.length} source${findings.length === 1 ? " was" : "s were"} retrieved. ` +
@@ -379,6 +422,12 @@ export function mergeAiGaps(deterministic: Gap[], modelGaps: unknown): Gap[] {
           )
         : [],
       claimKind: safeKind,
+      supportLevel:
+        safeKind === "SOURCE_SUPPORTED"
+          ? "ESTABLISHED"
+          : safeKind === "INFERENCE"
+            ? "PARTIALLY_SUPPORTED"
+            : "MISSING",
     });
   }
 

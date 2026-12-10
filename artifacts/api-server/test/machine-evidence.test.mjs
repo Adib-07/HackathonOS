@@ -1,10 +1,10 @@
 import "../../../scripts/test-guard.mjs";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { createTestApp } from "./test-utils.mjs";
+import { createTestApp, closeTestServer } from "./test-utils.mjs";
+import { pool } from "../dist/app.mjs";
 import { z } from "zod";
 
-const TEST_COMPETITION_ID = "550e8400-e29b-41d4-a716-446655440001";
 const TEST_USER_ID = "test-user-machine-evidence";
 
 const taskIdSchema = z.string().uuid();
@@ -12,16 +12,16 @@ const taskIdSchema = z.string().uuid();
 describe("machine evidence collection", () => {
   let app;
   let taskId;
+  let competitionId;
   const headers = { "x-test-user-id": TEST_USER_ID };
 
   before(async () => {
     app = await createTestApp();
-    const res = await app.inject({
+    const createRes = await app.inject({
       method: "POST",
       url: "/api/competitions",
       headers,
       payload: {
-        id: TEST_COMPETITION_ID,
         name: "Machine Evidence Test Competition",
         track: "general",
         deadline: "2027-01-15T00:00:00.000Z",
@@ -30,11 +30,15 @@ describe("machine evidence collection", () => {
         deliverables: "Test deliverable",
       },
     });
-    assert.equal(res.statusCode, 201, res.body);
+    assert.equal(createRes.statusCode, 201, createRes.body);
+
+    // Parse the created competition to get the server-generated ID
+    const created = JSON.parse(createRes.body);
+    competitionId = created.id;
 
     const taskRes = await app.inject({
       method: "POST",
-      url: `/api/competitions/${TEST_COMPETITION_ID}/plans`,
+      url: `/api/competitions/${competitionId}/plans`,
       headers,
       payload: {
         trigger: "manual",
@@ -51,17 +55,21 @@ describe("machine evidence collection", () => {
 
   after(async () => {
     // cleanup best-effort
-    await app.inject({
-      method: "DELETE",
-      url: `/api/competitions/${TEST_COMPETITION_ID}`,
-      headers,
-    });
+    if (competitionId) {
+      await app.inject({
+        method: "DELETE",
+        url: `/api/competitions/${competitionId}`,
+        headers,
+      });
+    }
+    await closeTestServer();
+    if (pool) await pool.end();
   });
 
   it("collects machine evidence and persists with source=machine", async () => {
     const res = await app.inject({
       method: "POST",
-      url: `/api/competitions/${TEST_COMPETITION_ID}/evidence/collect`,
+      url: `/api/competitions/${competitionId}/evidence/collect`,
       headers,
       payload: {
         taskId,
@@ -80,7 +88,7 @@ describe("machine evidence collection", () => {
   it("rejects disallowed command names", async () => {
     const res = await app.inject({
       method: "POST",
-      url: `/api/competitions/${TEST_COMPETITION_ID}/evidence/collect`,
+      url: `/api/competitions/${competitionId}/evidence/collect`,
       headers,
       payload: {
         taskId,
@@ -96,7 +104,7 @@ describe("machine evidence collection", () => {
   it("rejects invalid taskId", async () => {
     const res = await app.inject({
       method: "POST",
-      url: `/api/competitions/${TEST_COMPETITION_ID}/evidence/collect`,
+      url: `/api/competitions/${competitionId}/evidence/collect`,
       headers,
       payload: {
         taskId: "00000000-0000-0000-0000-000000000000",
@@ -110,7 +118,7 @@ describe("machine evidence collection", () => {
   it("lists evidence with source field showing machine entries", async () => {
     const res = await app.inject({
       method: "GET",
-      url: `/api/competitions/${TEST_COMPETITION_ID}/evidence`,
+      url: `/api/competitions/${competitionId}/evidence`,
       headers,
     });
 
@@ -118,6 +126,9 @@ describe("machine evidence collection", () => {
     const body = JSON.parse(res.body);
     assert.ok(Array.isArray(body));
     const machineEntry = body.find((e) => e.source === "machine");
-    assert.ok(machineEntry, "should have at least one machine-sourced evidence record");
+    assert.ok(
+      machineEntry,
+      "should have at least one machine-sourced evidence record",
+    );
   });
 });

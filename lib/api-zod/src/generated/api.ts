@@ -442,6 +442,116 @@ export const UpdateCompetitionResponse = zod.object({
 });
 
 /**
+ * Deletes the competition and cascades to its plans, tasks, evidence, teams, invites, shares, and intel records.
+ * @summary Delete a competition workspace
+ */
+export const DeleteCompetitionParams = zod.object({
+  competitionId: zod.uuid(),
+});
+
+export const DeleteCompetitionResponse = zod.object({
+  id: zod.uuid(),
+  deleted: zod.boolean(),
+});
+
+/**
+ * @summary Create an ad-hoc task on the current plan
+ */
+export const CreateTaskParams = zod.object({
+  competitionId: zod.uuid(),
+});
+
+export const createTaskBodyTitleMax = 300;
+
+export const createTaskBodyDescriptionMax = 5000;
+
+export const CreateTaskBody = zod.object({
+  title: zod.string().min(1).max(createTaskBodyTitleMax),
+  description: zod.string().max(createTaskBodyDescriptionMax).optional(),
+  phase: zod
+    .enum([
+      "intake",
+      "problem",
+      "research",
+      "track_selection",
+      "idea_selection",
+      "specification",
+      "architecture",
+      "implementation",
+      "testing",
+      "security",
+      "deployment",
+      "demo",
+      "pitch",
+      "submission",
+    ])
+    .optional(),
+  priority: zod.enum(["critical", "high", "medium", "low"]).optional(),
+  estimatedMinutes: zod.int().min(1).optional(),
+  mandatory: zod.boolean().optional(),
+});
+
+export const createTaskResponseVerificationEvidenceCountMin = 0;
+
+export const CreateTaskResponse = zod.object({
+  id: zod.uuid(),
+  planId: zod.uuid(),
+  taskKey: zod.string(),
+  title: zod.string(),
+  description: zod.string(),
+  phase: zod.enum([
+    "intake",
+    "problem",
+    "research",
+    "track_selection",
+    "idea_selection",
+    "specification",
+    "architecture",
+    "implementation",
+    "testing",
+    "security",
+    "deployment",
+    "demo",
+    "pitch",
+    "submission",
+  ]),
+  priority: zod.enum(["critical", "high", "medium", "low"]),
+  estimatedMinutes: zod.int().min(1),
+  plannedStartAt: zod.coerce.date(),
+  plannedEndAt: zod.coerce.date(),
+  dependencies: zod.array(zod.string()),
+  owner: zod.string().nullable(),
+  status: zod.enum(["todo", "in_progress", "blocked", "done", "deferred"]),
+  acceptanceCriteria: zod.array(zod.string()),
+  expectedArtifact: zod.string().nullable(),
+  verificationMethod: zod.string(),
+  riskIfSkipped: zod.string(),
+  mandatory: zod.boolean(),
+  verification: zod.object({
+    state: zod.enum([
+      "not_started",
+      "in_progress",
+      "blocked",
+      "done",
+      "verified",
+    ]),
+    verified: zod.boolean(),
+    requiredTypes: zod.array(zod.string()),
+    satisfiedTypes: zod.array(zod.string()),
+    missingTypes: zod.array(zod.string()),
+    failedTypes: zod.array(zod.string()),
+    evidenceCount: zod
+      .int()
+      .min(createTaskResponseVerificationEvidenceCountMin),
+    supportingEvidenceIds: zod.array(zod.string()),
+    unusableEvidenceIds: zod.array(zod.string()),
+    blockedByFailure: zod.boolean(),
+    hasStaleEvidence: zod.boolean(),
+    reason: zod.string(),
+  }),
+});
+
+/**
  * @summary List saved plan versions
  */
 export const ListPlanVersionsParams = zod.object({
@@ -761,7 +871,7 @@ export const ListEvidenceResponseItem = zod.object({
   result: zod.enum(["passed", "failed"]),
   observedAt: zod.coerce.date(),
   reviewerNote: zod.string().nullable(),
-  source: zod.enum(["manual"]),
+  source: zod.enum(["manual", "machine"]),
   phaseSnapshot: zod.string(),
   verificationMethodSnapshot: zod.string(),
   createdAt: zod.coerce.date(),
@@ -821,7 +931,7 @@ export const CreateEvidenceResponse = zod.object({
   result: zod.enum(["passed", "failed"]),
   observedAt: zod.coerce.date(),
   reviewerNote: zod.string().nullable(),
-  source: zod.enum(["manual"]),
+  source: zod.enum(["manual", "machine"]),
   phaseSnapshot: zod.string(),
   verificationMethodSnapshot: zod.string(),
   createdAt: zod.coerce.date(),
@@ -1123,6 +1233,7 @@ export const ListGapsResponse = zod.object({
         "HYPOTHESIS",
         "UNKNOWN",
       ]),
+      supportLevel: zod.enum(["ESTABLISHED", "PARTIALLY_SUPPORTED", "MISSING"]),
       evidenceGaps: zod.array(zod.string()),
       nextInvestigations: zod.array(zod.string()),
       createdAt: zod.coerce.date(),
@@ -1157,6 +1268,7 @@ export const CreateGapsResponse = zod.object({
         "HYPOTHESIS",
         "UNKNOWN",
       ]),
+      supportLevel: zod.enum(["ESTABLISHED", "PARTIALLY_SUPPORTED", "MISSING"]),
       evidenceGaps: zod.array(zod.string()),
       nextInvestigations: zod.array(zod.string()),
       createdAt: zod.coerce.date(),

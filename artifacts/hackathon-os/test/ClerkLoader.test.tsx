@@ -47,11 +47,19 @@ describe("ClerkLoader timeout logic", () => {
     });
 
     // Check directly after act - the fallback should be rendered
-    console.log("Checking for fallback, clerk-provider:", screen.queryByTestId("clerk-provider"));
-    console.log("Checking for fallback, clerk-fallback:", screen.queryByTestId("clerk-fallback"));
-    
+    console.log(
+      "Checking for fallback, clerk-provider:",
+      screen.queryByTestId("clerk-provider"),
+    );
+    console.log(
+      "Checking for fallback, clerk-fallback:",
+      screen.queryByTestId("clerk-fallback"),
+    );
+
     expect(screen.getByTestId("clerk-fallback")).toBeInTheDocument();
-    expect(screen.getByText("Authentication Service Unavailable")).toBeInTheDocument();
+    expect(
+      screen.getByText("Authentication Service Unavailable"),
+    ).toBeInTheDocument();
   });
 
   it("cleans up event listeners on unmount", async () => {
@@ -60,43 +68,60 @@ describe("ClerkLoader timeout logic", () => {
 
     const { unmount } = render(<ClerkLoader {...defaultProps} />);
 
-    expect(addEventListenerSpy).toHaveBeenCalledWith("error", expect.any(Function));
-    expect(addEventListenerSpy).toHaveBeenCalledWith("unhandledrejection", expect.any(Function));
+    expect(addEventListenerSpy).toHaveBeenCalledWith(
+      "error",
+      expect.any(Function),
+    );
+    expect(addEventListenerSpy).toHaveBeenCalledWith(
+      "unhandledrejection",
+      expect.any(Function),
+    );
 
     unmount();
 
-    expect(removeEventListenerSpy).toHaveBeenCalledWith("error", expect.any(Function));
-    expect(removeEventListenerSpy).toHaveBeenCalledWith("unhandledrejection", expect.any(Function));
+    expect(removeEventListenerSpy).toHaveBeenCalledWith(
+      "error",
+      expect.any(Function),
+    );
+    expect(removeEventListenerSpy).toHaveBeenCalledWith(
+      "unhandledrejection",
+      expect.any(Function),
+    );
   });
 });
 
 describe("ClerkLoader proxy URL logic (unit test of the logic in App.tsx)", () => {
   it("skips proxy for pk_test_ keys in production", () => {
     const isDevClerkKey = "pk_test_abc123".startsWith("pk_test_");
-    const proxyUrl = undefined ?? (true && !isDevClerkKey ? "/api/__clerk" : undefined);
-    
+    const proxyUrl =
+      undefined ?? (true && !isDevClerkKey ? "/api/__clerk" : undefined);
+
     expect(isDevClerkKey).toBe(true);
     expect(proxyUrl).toBeUndefined();
   });
 
   it("uses proxy for pk_live_ keys in production when no explicit VITE_CLERK_PROXY_URL", () => {
     const isDevClerkKey = "pk_live_abc123".startsWith("pk_test_");
-    const proxyUrl = undefined ?? (true && !isDevClerkKey ? "/api/__clerk" : undefined);
-    
+    const proxyUrl =
+      undefined ?? (true && !isDevClerkKey ? "/api/__clerk" : undefined);
+
     expect(isDevClerkKey).toBe(false);
     expect(proxyUrl).toBe("/api/__clerk");
   });
 
   it("uses explicit VITE_CLERK_PROXY_URL when set", () => {
-    const proxyUrl = "https://custom-proxy.example.com" ?? (true && !false ? "/api/__clerk" : undefined);
-    
+    const proxyUrl =
+      "https://custom-proxy.example.com" ??
+      (true && !false ? "/api/__clerk" : undefined);
+
     expect(proxyUrl).toBe("https://custom-proxy.example.com");
   });
 
   it("does not use proxy in development even for pk_live_ keys", () => {
     const isDevClerkKey = "pk_live_abc123".startsWith("pk_test_");
-    const proxyUrl = undefined ?? (false && !isDevClerkKey ? "/api/__clerk" : undefined);
-    
+    const proxyUrl =
+      undefined ?? (false && !isDevClerkKey ? "/api/__clerk" : undefined);
+
     expect(proxyUrl).toBeUndefined();
   });
 });

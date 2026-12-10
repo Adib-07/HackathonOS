@@ -35,6 +35,11 @@ async function injectHelper(options) {
 
 export async function closeTestServer() {
   if (server) {
+    try {
+      server.closeAllConnections?.();
+    } catch {
+      // closeAllConnections may not exist on older Node versions.
+    }
     await new Promise((resolve) => server.close(resolve));
     server = null;
   }

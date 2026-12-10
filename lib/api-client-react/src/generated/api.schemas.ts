@@ -312,6 +312,7 @@ export type EvidenceSource =
 
 export const EvidenceSource = {
   manual: "manual",
+  machine: "machine",
 } as const;
 
 export interface Evidence {
@@ -338,6 +339,11 @@ export interface Evidence {
 }
 
 export interface EvidenceDeletion {
+  id: string;
+  deleted: boolean;
+}
+
+export interface CompetitionDeletion {
   id: string;
   deleted: boolean;
 }
@@ -503,6 +509,15 @@ export const ResearchGapClaimKind = {
   UNKNOWN: "UNKNOWN",
 } as const;
 
+export type ResearchGapSupportLevel =
+  (typeof ResearchGapSupportLevel)[keyof typeof ResearchGapSupportLevel];
+
+export const ResearchGapSupportLevel = {
+  ESTABLISHED: "ESTABLISHED",
+  PARTIALLY_SUPPORTED: "PARTIALLY_SUPPORTED",
+  MISSING: "MISSING",
+} as const;
+
 export interface ResearchGap {
   id: string;
   competitionId: string;
@@ -514,6 +529,7 @@ export interface ResearchGap {
   opportunity: string;
   risks: string[];
   claimKind: ResearchGapClaimKind;
+  supportLevel: ResearchGapSupportLevel;
   evidenceGaps: string[];
   nextInvestigations: string[];
   createdAt: string;
@@ -724,6 +740,51 @@ export const TaskUpdateStatus = {
 
 export interface TaskUpdate {
   status: TaskUpdateStatus;
+}
+
+export type TaskInputPhase =
+  (typeof TaskInputPhase)[keyof typeof TaskInputPhase];
+
+export const TaskInputPhase = {
+  intake: "intake",
+  problem: "problem",
+  research: "research",
+  track_selection: "track_selection",
+  idea_selection: "idea_selection",
+  specification: "specification",
+  architecture: "architecture",
+  implementation: "implementation",
+  testing: "testing",
+  security: "security",
+  deployment: "deployment",
+  demo: "demo",
+  pitch: "pitch",
+  submission: "submission",
+} as const;
+
+export type TaskInputPriority =
+  (typeof TaskInputPriority)[keyof typeof TaskInputPriority];
+
+export const TaskInputPriority = {
+  critical: "critical",
+  high: "high",
+  medium: "medium",
+  low: "low",
+} as const;
+
+export interface TaskInput {
+  /**
+   * @minLength 1
+   * @maxLength 300
+   */
+  title: string;
+  /** @maxLength 5000 */
+  description?: string;
+  phase?: TaskInputPhase;
+  priority?: TaskInputPriority;
+  /** @minimum 1 */
+  estimatedMinutes?: number;
+  mandatory?: boolean;
 }
 
 export type PlanTaskPhase = (typeof PlanTaskPhase)[keyof typeof PlanTaskPhase];

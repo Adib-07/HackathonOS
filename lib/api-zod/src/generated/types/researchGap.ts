@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ResearchGapClaimKind } from "./researchGapClaimKind";
+import type { ResearchGapSupportLevel } from "./researchGapSupportLevel";
 
 export interface ResearchGap {
   id: string;
@@ -18,6 +19,7 @@ export interface ResearchGap {
   opportunity: string;
   risks: string[];
   claimKind: ResearchGapClaimKind;
+  supportLevel: ResearchGapSupportLevel;
   evidenceGaps: string[];
   nextInvestigations: string[];
   createdAt: Date;

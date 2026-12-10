@@ -20,6 +20,11 @@ import {
   UpdateTaskBody,
   UpdateTaskParams,
   UpdateTaskResponse,
+  CreateTaskBody,
+  CreateTaskParams,
+  CreateTaskResponse,
+  DeleteCompetitionParams,
+  DeleteCompetitionResponse,
 } from "@workspace/api-zod";
 import {
   competitionsTable,
@@ -389,6 +394,37 @@ router.patch(
   },
 );
 
+router.delete(
+  "/competitions/:competitionId",
+  async (req, res): Promise<void> => {
+    const params = DeleteCompetitionParams.safeParse(req.params);
+    if (!params.success) {
+      res.status(400).json({ error: "Invalid competition ID." });
+      return;
+    }
+
+    const competition = await findOwnedCompetition(
+      params.data.competitionId,
+      res.locals.userId as string,
+    );
+    if (!competition) {
+      res.status(404).json({ error: "Competition not found." });
+      return;
+    }
+
+    await db
+      .delete(competitionsTable)
+      .where(eq(competitionsTable.id, params.data.competitionId));
+
+    res.json(
+      DeleteCompetitionResponse.parse({
+        id: params.data.competitionId,
+        deleted: true,
+      }),
+    );
+  },
+);
+
 router.get(
   "/competitions/:competitionId/plans",
   async (req, res): Promise<void> => {
@@ -604,6 +640,112 @@ router.get(
     );
 
     res.json(GetPlanResponse.parse(serializePlan(plan, tasks, evidence)));
+  },
+);
+
+router.post(
+  "/competitions/:competitionId/tasks",
+  async (req, res): Promise<void> => {
+    const params = CreateTaskParams.safeParse(req.params);
+    const parsed = CreateTaskBody.safeParse(req.body);
+    if (!params.success || !parsed.success) {
+      res.status(400).json({ error: "Invalid task input." });
+      return;
+    }
+
+    const competition = await findOwnedCompetition(
+      params.data.competitionId,
+      res.locals.userId as string,
+    );
+    if (!competition) {
+      res.status(404).json({ error: "Competition not found." });
+      return;
+    }
+
+    const [latestPlan] = await db
+      .select()
+      .from(workflowPlansTable)
+      .where(eq(workflowPlansTable.competitionId, params.data.competitionId))
+      .orderBy(desc(workflowPlansTable.version))
+      .limit(1);
+
+    if (!latestPlan) {
+      res.status(404).json({ error: "Current plan not found." });
+      return;
+    }
+
+    const [lastTask] = await db
+      .select()
+      .from(workflowTasksTable)
+      .where(eq(workflowTasksTable.planId, latestPlan.id))
+      .orderBy(desc(workflowTasksTable.plannedEndAt))
+      .limit(1);
+
+    const now = new Date();
+    const plannedStartAt = lastTask ? lastTask.plannedEndAt : now;
+    const estimatedMinutes = parsed.data.estimatedMinutes ?? 60;
+    const plannedEndAt = new Date(
+      plannedStartAt.getTime() + estimatedMinutes * 60 * 1000,
+    );
+
+    const [created] = await db
+      .insert(workflowTasksTable)
+      .values({
+        competitionId: params.data.competitionId,
+        planId: latestPlan.id,
+        taskKey: `adhoc-${crypto.randomUUID().slice(0, 8)}`,
+        title: parsed.data.title,
+        description: parsed.data.description ?? "",
+        phase: parsed.data.phase ?? "implementation",
+        priority: parsed.data.priority ?? "medium",
+        estimatedMinutes,
+        plannedStartAt,
+        plannedEndAt,
+        dependencies: [],
+        owner: null,
+        status: "todo",
+        acceptanceCriteria: [],
+        expectedArtifact: null,
+        verificationMethod:
+          "Manually review the completed work against the acceptance criteria.",
+        riskIfSkipped:
+          "Work not covered by a plan task may be missed or rejected.",
+        mandatory: parsed.data.mandatory ?? false,
+      })
+      .returning();
+
+    // The verification state is recomputed from evidence on every read, so a
+    // newly inserted task can never carry a stale VERIFIED flag.
+    const evidence = await loadOwnedEvidence(
+      params.data.competitionId,
+      res.locals.userId as string,
+    );
+    const verification = evaluateTaskVerification(
+      {
+        id: created!.id,
+        taskKey: created!.taskKey,
+        phase: created!.phase,
+        status: created!.status as TaskStatus,
+        verificationMethod: created!.verificationMethod,
+      },
+      evidence.map((record) => ({
+        id: record.id,
+        taskKey: record.taskKey,
+        type: record.type as EvidenceType,
+        result: record.result as EvidenceResult,
+        observedAt: record.observedAt,
+        verificationMethodSnapshot: record.verificationMethodSnapshot,
+        source: record.source as EvidenceSource,
+      })),
+    );
+
+    res
+      .status(201)
+      .json(
+        CreateTaskResponse.parse(
+          serializeTask(created!, created!.planId, verification),
+        ),
+      );
   },
 );
 

@@ -112,11 +112,15 @@ export async function collectEvidence(
   }, TIMEOUT_MS);
 
   try {
-    const { stdout, stderr } = await execFileAsync(cmd[0], cmd.slice(1).concat(args), {
-      cwd: options.cwd,
-      maxBuffer: MAX_OUTPUT_BYTES * 2,
-      signal: controller.signal,
-    });
+    const { stdout, stderr } = await execFileAsync(
+      cmd[0],
+      cmd.slice(1).concat(args),
+      {
+        cwd: options.cwd,
+        maxBuffer: MAX_OUTPUT_BYTES * 2,
+        signal: controller.signal,
+      },
+    );
     return {
       command: [...cmd, ...args].join(" "),
       passed: true,
@@ -138,13 +142,23 @@ export async function collectEvidence(
     }
     // execFile rejects with an object that carries `code`, `stdout`, `stderr`
     // when the process exits non-zero.
-    const e = err as unknown as { code?: number; stdout?: string; stderr?: string };
+    const e = err as unknown as {
+      code?: number;
+      stdout?: string;
+      stderr?: string;
+    };
     return {
       command: [...cmd, ...args].join(" "),
       passed: false,
       exitCode: typeof e.code === "number" ? e.code : null,
-      stdout: truncateBytes(typeof e.stdout === "string" ? e.stdout : "", MAX_OUTPUT_BYTES),
-      stderr: truncateBytes(typeof e.stderr === "string" ? e.stderr : "", MAX_OUTPUT_BYTES),
+      stdout: truncateBytes(
+        typeof e.stdout === "string" ? e.stdout : "",
+        MAX_OUTPUT_BYTES,
+      ),
+      stderr: truncateBytes(
+        typeof e.stderr === "string" ? e.stderr : "",
+        MAX_OUTPUT_BYTES,
+      ),
       timedOut: false,
     };
   } finally {

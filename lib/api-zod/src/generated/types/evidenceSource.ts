@@ -11,4 +11,5 @@ export type EvidenceSource =
 
 export const EvidenceSource = {
   manual: "manual",
+  machine: "machine",
 } as const;

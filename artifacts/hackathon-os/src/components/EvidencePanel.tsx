@@ -289,7 +289,7 @@ export function EvidencePanel({
                         <span className="evidence-item-source">
                           {item.source === "manual"
                             ? "Manually supplied"
-                            : item.source}
+                            : <span className="evidence-item-source--machine">Machine collected</span>}
                         </span>
                         {item.result === "failed" && (
                           <span className="evidence-item-badge evidence-item-badge-failed">

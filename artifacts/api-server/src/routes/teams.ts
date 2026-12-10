@@ -9,10 +9,7 @@ import {
   shareLinksTable,
   db,
 } from "@workspace/db";
-import {
-  createEmailProviderFromEnv,
-  type EmailMessage,
-} from "../lib/email";
+import { createEmailProviderFromEnv, type EmailMessage } from "../lib/email";
 
 const router: IRouter = Router();
 
@@ -160,10 +157,16 @@ router.post(
         };
         try {
           const result = await emailProvider.send(message);
-          emailStatus = { sent: result.sent, missingConfig: result.missingConfig };
+          emailStatus = {
+            sent: result.sent,
+            missingConfig: result.missingConfig,
+          };
         } catch (err) {
           // Do not log raw token. Log only a safe summary.
-          console.error("Failed to send invitation email:", (err as Error)?.message);
+          console.error(
+            "Failed to send invitation email:",
+            (err as Error)?.message,
+          );
           emailStatus = { sent: false };
         }
       } else {
@@ -573,10 +576,7 @@ router.post("/invites/join/:token", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Invalid invite." });
     return;
   }
-  if (
-    invite.revokedAt ||
-    (invite.expiresAt && invite.expiresAt < new Date())
-  ) {
+  if (invite.revokedAt || (invite.expiresAt && invite.expiresAt < new Date())) {
     res.status(400).json({ error: "Invite not usable." });
     return;
   }

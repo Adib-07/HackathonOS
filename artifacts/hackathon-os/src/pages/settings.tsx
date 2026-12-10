@@ -4,9 +4,15 @@ import { useClerk, useUser } from "@clerk/react";
 import {
   useListCompetitions,
   useUpdateCompetition,
+  useDeleteCompetition,
   type CompetitionUpdate,
 } from "@workspace/api-client-react";
 import { useHealthCheck } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  getListCompetitionsQueryKey,
+  getGetOverviewQueryKey,
+} from "@workspace/api-client-react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -57,6 +63,8 @@ export default function SettingsPage() {
   const competitionsQuery = useListCompetitions();
   const healthQuery = useHealthCheck();
   const updateCompetition = useUpdateCompetition();
+  const deleteCompetition = useDeleteCompetition();
+  const queryClient = useQueryClient();
   const [dangerMode, setDangerMode] = useState<string | null>(null);
   const [workspaceName, setWorkspaceName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -118,11 +126,16 @@ export default function SettingsPage() {
     updateCompetition.mutate({ competitionId: id, data });
   };
 
-  const handleDeleteCompetition = (id: string) => {
-    console.log("Delete competition:", id);
-    alert(
-      "Delete competition functionality requires API endpoint implementation",
-    );
+  const handleDeleteCompetition = async (id: string) => {
+    await deleteCompetition.mutateAsync({ competitionId: id });
+    await Promise.allSettled([
+      queryClient.invalidateQueries({
+        queryKey: getListCompetitionsQueryKey(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: getGetOverviewQueryKey(),
+      }),
+    ]);
     setDangerMode(null);
   };
 
@@ -344,11 +357,11 @@ export default function SettingsPage() {
                             <Button
                               variant="danger"
                               onClick={() => handleDeleteCompetition(comp.id)}
-                              disabled={updateCompetition.isPending}
+                              disabled={deleteCompetition.isPending}
                               data-testid={`button-confirm-delete-${comp.id}`}
                             >
                               <Trash2 size={14} />
-                              {updateCompetition.isPending
+                              {deleteCompetition.isPending
                                 ? "Deleting…"
                                 : "Yes, delete"}
                             </Button>

@@ -1,19 +1,21 @@
 import "../../../scripts/test-guard.mjs";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { createTestApp } from "./test-utils.mjs";
+import { createTestApp, closeTestServer } from "./test-utils.mjs";
 import {
   collectEvidence,
   validateCommandName,
   fingerprintCommand,
+  pool,
 } from "../dist/app.mjs";
 
-const TEST_COMPETITION_ID = "550e8400-e29b-41d4-a716-446655440000";
 const TEST_USER_ID = "test-user-collector";
 const TEST_TASK_KEY = "test-task-collector";
 
 // Setup test competition and task
 let app;
+let competitionId;
+let planId;
 const headers = { "x-test-user-id": TEST_USER_ID };
 
 before(async () => {
@@ -23,37 +25,46 @@ before(async () => {
     url: "/api/competitions",
     headers,
     payload: {
-      id: TEST_COMPETITION_ID,
       name: "Collector Test Competition",
-      track: "general",
       deadline: "2027-01-15T00:00:00.000Z",
       problemStatement: "Test",
       targetUsers: "Test users",
       deliverables: "Test deliverable",
     },
   });
-  assert.equal(res.statusCode, 201);
+  assert.equal(res.statusCode, 201, res.body);
 
-  await app.inject({
+  // The server generates competition IDs; client-supplied IDs are ignored.
+  const created = JSON.parse(res.body);
+  competitionId = created.id;
+  assert.ok(competitionId, "created competition should include an id");
+
+  const planRes = await app.inject({
     method: "POST",
-    url: `/api/competitions/${TEST_COMPETITION_ID}/tasks`,
+    url: `/api/competitions/${competitionId}/plans`,
     headers,
-    payload: {
-      taskKey: TEST_TASK_KEY,
-      phase: "testing",
-      status: "todo",
-      verificationMethod: "Run npm test",
-    },
+    payload: { trigger: "manual" },
   });
+  assert.equal(planRes.statusCode, 201, planRes.body);
+  const plan = JSON.parse(planRes.body);
+  planId = plan.id;
+  assert.ok(planId, "created plan should include an id");
+  // Find a testing task in the generated plan
+  const testingTask = plan.tasks?.find((t) => t.phase === "testing");
+  assert.ok(testingTask, "expected a testing task in the plan");
 });
 
 // Cleanup
 after(async () => {
-  await app.inject({
-    method: "DELETE",
-    url: `/api/competitions/${TEST_COMPETITION_ID}`,
-    headers,
-  });
+  if (competitionId) {
+    await app.inject({
+      method: "DELETE",
+      url: `/api/competitions/${competitionId}`,
+      headers,
+    });
+  }
+  await closeTestServer();
+  if (pool) await pool.end();
 });
 
 describe("evidence-collector: validateCommandName", () => {
@@ -99,9 +110,6 @@ describe("evidence-collector: collectEvidence", () => {
   });
 
   it("respects timeout and kills long-running commands", async () => {
-    // This will run a quick command; the timeout test is mostly covered
-    // by the implementation logic. We can't easily test a real timeout
-    // without a hanging command, but we verify the field exists.
     const result = await collectEvidence({ commandName: "npm test" });
     assert.equal(typeof result.timedOut, "boolean");
   });
@@ -115,7 +123,10 @@ describe("evidence-collector: collectEvidence", () => {
 
   it("rejects too many args", async () => {
     await assert.rejects(
-      collectEvidence({ commandName: "npm test", args: ["1", "2", "3", "4", "5", "6"] }),
+      collectEvidence({
+        commandName: "npm test",
+        args: ["1", "2", "3", "4", "5", "6"],
+      }),
       /Too many arguments/,
     );
   });

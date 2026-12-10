@@ -169,6 +169,8 @@ export const researchGapsTable = pgTable(
       .default(sql`ARRAY[]::text[]`),
     /** How well supported the gap is. */
     claimKind: text("claim_kind").notNull().default("HYPOTHESIS"),
+    /** How well the gap's support levels hold up. */
+    supportLevel: text("support_level").notNull().default("MISSING"),
     /** Where the evidence runs out. */
     evidenceGaps: text("evidence_gaps")
       .array()

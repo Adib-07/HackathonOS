@@ -701,18 +701,39 @@ test("evidence gaps include requirement support information", () => {
   });
   assert.equal(analysis.evidenceGaps.length > 0, true);
   // Should mention the core problem support status
-  const hasSupportInfo = analysis.evidenceGaps.some((gap) =>
-    gap.includes("Core problem support") || gap.includes("ESTABLISHED") || gap.includes("PARTIALLY_SUPPORTED") || gap.includes("MISSING"),
+  const hasSupportInfo = analysis.evidenceGaps.some(
+    (gap) =>
+      gap.includes("Core problem support") ||
+      gap.includes("ESTABLISHED") ||
+      gap.includes("PARTIALLY_SUPPORTED") ||
+      gap.includes("MISSING"),
   );
-  assert.ok(hasSupportInfo, "Evidence gaps should include requirement support info");
+  assert.ok(
+    hasSupportInfo,
+    "Evidence gaps should include requirement support info",
+  );
 });
 
 test("gaps built from findings classify core problem correctly", () => {
   // CORE_PROBLEM VERIFIED_FACT with SOURCE_SUPPORTED finding = established
   let analysis = buildDeterministicGaps({
-    findings: [{ id: "f1", title: "Tool A", url: "https://example.com/a", claimKind: "SOURCE_SUPPORTED", supports: "Matches problem" }],
+    findings: [
+      {
+        id: "f1",
+        title: "Tool A",
+        url: "https://example.com/a",
+        claimKind: "SOURCE_SUPPORTED",
+        supports: "Matches problem",
+      },
+    ],
     requirements: [
-      { category: "CORE_PROBLEM", text: "Solar adoption problem", claimKind: "VERIFIED_FACT", source: "COMPETITION_BRIEF", origin: "problemStatement" },
+      {
+        category: "CORE_PROBLEM",
+        text: "Solar adoption problem",
+        claimKind: "VERIFIED_FACT",
+        source: "COMPETITION_BRIEF",
+        origin: "problemStatement",
+      },
     ],
     brief: makeBrief(),
   });
@@ -720,9 +741,23 @@ test("gaps built from findings classify core problem correctly", () => {
 
   // CORE_PROBLEM INFERENCE with SOURCE_SUPPORTED finding = partial
   analysis = buildDeterministicGaps({
-    findings: [{ id: "f1", title: "Tool A", url: "https://example.com/a", claimKind: "SOURCE_SUPPORTED", supports: "Matches problem" }],
+    findings: [
+      {
+        id: "f1",
+        title: "Tool A",
+        url: "https://example.com/a",
+        claimKind: "SOURCE_SUPPORTED",
+        supports: "Matches problem",
+      },
+    ],
     requirements: [
-      { category: "CORE_PROBLEM", text: "Solar adoption problem", claimKind: "INFERENCE", source: "AI_INFERENCE", origin: "problemStatement" },
+      {
+        category: "CORE_PROBLEM",
+        text: "Solar adoption problem",
+        claimKind: "INFERENCE",
+        source: "AI_INFERENCE",
+        origin: "problemStatement",
+      },
     ],
     brief: makeBrief(),
   });
@@ -732,7 +767,13 @@ test("gaps built from findings classify core problem correctly", () => {
   analysis = buildDeterministicGaps({
     findings: [],
     requirements: [
-      { category: "CORE_PROBLEM", text: "Solar adoption problem", claimKind: "VERIFIED_FACT", source: "COMPETITION_BRIEF", origin: "problemStatement" },
+      {
+        category: "CORE_PROBLEM",
+        text: "Solar adoption problem",
+        claimKind: "VERIFIED_FACT",
+        source: "COMPETITION_BRIEF",
+        origin: "problemStatement",
+      },
     ],
     brief: makeBrief(),
   });

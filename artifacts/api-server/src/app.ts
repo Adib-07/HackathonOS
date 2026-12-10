@@ -190,7 +190,14 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   const isProd = process.env.NODE_ENV === "production";
 
   logger.error(
-    { err: err.message, code: (err as any).code, detail: (err as any).detail, constraint: (err as any).constraint, cause: (err as any).cause?.message, stack: isProd ? undefined : err.stack },
+    {
+      err: err.message,
+      code: (err as any).code,
+      detail: (err as any).detail,
+      constraint: (err as any).constraint,
+      cause: (err as any).cause?.message,
+      stack: isProd ? undefined : err.stack,
+    },
     "Unhandled error",
   );
 

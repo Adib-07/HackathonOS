@@ -2,10 +2,10 @@
 
 ## Client-Side (Vite)
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `VITE_CLERK_PUBLISHABLE_KEY` | Yes | Clerk publishable key (pk_test_* or pk_live_*) |
-| `VITE_CLERK_PROXY_URL` | No | Explicit proxy URL. **Only use for production deployments with a custom domain.** |
+| Variable                     | Required | Description                                                                       |
+| ---------------------------- | -------- | --------------------------------------------------------------------------------- |
+| `VITE_CLERK_PUBLISHABLE_KEY` | Yes      | Clerk publishable key (pk_test_* or pk_live_*)                                    |
+| `VITE_CLERK_PROXY_URL`       | No       | Explicit proxy URL. **Only use for production deployments with a custom domain.** |
 
 ### Clerk Proxy URL Logic
 
@@ -21,6 +21,7 @@ const clerkProxyUrl =
 ```
 
 **Rules:**
+
 1. If `VITE_CLERK_PROXY_URL` is explicitly set → use it
 2. If key is `pk_test_*` (development instance) → **never use proxy** (Clerk's proxy doesn't work for dev instances)
 3. If key is `pk_live_*` AND in production build (`import.meta.env.PROD`) → use `/api/__clerk` proxy
@@ -32,11 +33,11 @@ Clerk's proxy middleware **does not work** for development instances (pk_test_*)
 
 ## Server-Side (API)
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `CLERK_SECRET_KEY` | Yes | Clerk secret key (sk_test_* or sk_live_*) |
-| `DATABASE_URL` | Yes | PostgreSQL connection string |
-| `NODE_ENV` | No | Set to `production` in production |
+| Variable           | Required | Description                               |
+| ------------------ | -------- | ----------------------------------------- |
+| `CLERK_SECRET_KEY` | Yes      | Clerk secret key (sk_test_* or sk_live_*) |
+| `DATABASE_URL`     | Yes      | PostgreSQL connection string              |
+| `NODE_ENV`         | No       | Set to `production` in production         |
 
 ## Production Deployment
 

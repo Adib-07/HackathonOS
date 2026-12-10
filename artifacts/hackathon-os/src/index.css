@@ -5737,6 +5737,10 @@
   text-transform: uppercase;
 }
 
+.evidence-item-source--machine {
+  font-weight: 600;
+}
+
 .evidence-item-badge {
   padding: 2px 5px;
   color: #8d9992;

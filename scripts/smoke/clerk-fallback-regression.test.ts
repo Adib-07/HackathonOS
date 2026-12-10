@@ -98,11 +98,18 @@ test.describe("Clerk loading fallback - regression tests", () => {
     });
 
     // Trigger navigation to a lazy-loaded route
-    await page.goto("/competitions", { waitUntil: "networkidle", timeout: 30000 });
+    await page.goto("/competitions", {
+      waitUntil: "networkidle",
+      timeout: 30000,
+    });
 
     // Should show route-level "Could Not Load Page" panel, NOT auth fallback
-    await expect(page.locator('text="Could Not Load Page"')).toBeVisible({ timeout: 5000 });
-    await expect(page.locator('text="Authentication Service Unavailable"')).not.toBeVisible();
+    await expect(page.locator('text="Could Not Load Page"')).toBeVisible({
+      timeout: 5000,
+    });
+    await expect(
+      page.locator('text="Authentication Service Unavailable"'),
+    ).not.toBeVisible();
 
     const reloadButton = page.locator('button:has-text("Reload Page")');
     await expect(reloadButton).toBeVisible();
@@ -118,10 +125,15 @@ test.describe("Clerk loading fallback - regression tests", () => {
 
     // Trigger an action that makes an API call
     // Navigate to a page that fetches data
-    await page.goto("/competitions", { waitUntil: "networkidle", timeout: 30000 });
+    await page.goto("/competitions", {
+      waitUntil: "networkidle",
+      timeout: 30000,
+    });
 
     // Should NOT show auth fallback
-    await expect(page.locator('text="Authentication Service Unavailable"')).not.toBeVisible({ timeout: 3000 });
+    await expect(
+      page.locator('text="Authentication Service Unavailable"'),
+    ).not.toBeVisible({ timeout: 3000 });
 
     // The page should still be rendered (may show error state for the specific query)
     await expect(page.locator("body")).toBeVisible();
@@ -169,14 +181,21 @@ test.describe("Error boundary and retry-lazy coverage", () => {
       }
     });
 
-    await page.goto("/competitions", { waitUntil: "networkidle", timeout: 30000 });
+    await page.goto("/competitions", {
+      waitUntil: "networkidle",
+      timeout: 30000,
+    });
 
     // Should show retry-lazy's "Could Not Load Page" panel
-    await expect(page.locator('text="Could Not Load Page"')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('text="Could Not Load Page"')).toBeVisible({
+      timeout: 5000,
+    });
     await expect(page.locator('button:has-text("Reload Page")')).toBeVisible();
 
     // Global error boundary should NOT show auth fallback
-    await expect(page.locator('text="Authentication Service Unavailable"')).not.toBeVisible();
+    await expect(
+      page.locator('text="Authentication Service Unavailable"'),
+    ).not.toBeVisible();
   });
 
   test("global error boundary shows generic error for non-Clerk errors", async ({
@@ -187,6 +206,8 @@ test.describe("Error boundary and retry-lazy coverage", () => {
     // Cause a React error by navigating to a route that throws
     // We can't easily do this without modifying the app, so we test that
     // the error boundary exists and doesn't show auth fallback for random errors
-    await expect(page.locator('text="Authentication Service Unavailable"')).not.toBeVisible({ timeout: 3000 });
+    await expect(
+      page.locator('text="Authentication Service Unavailable"'),
+    ).not.toBeVisible({ timeout: 3000 });
   });
 });

@@ -10,14 +10,25 @@ import {
   DeleteEvidenceParams,
   DeleteEvidenceResponse,
 } from "@workspace/api-zod";
+
+const CollectMachineEvidenceParams = z.object({
+  competitionId: z.string().uuid(),
+});
 import {
   competitionsTable,
   db,
   workflowEvidenceTable,
   workflowTasksTable,
 } from "@workspace/db";
-import { EVIDENCE_TYPES, EVIDENCE_SOURCES, type EvidenceSource } from "../lib/verification";
-import { collectEvidence, type CollectorOptions } from "../lib/evidence-collector";
+import {
+  EVIDENCE_TYPES,
+  EVIDENCE_SOURCES,
+  type EvidenceSource,
+} from "../lib/verification";
+import {
+  collectEvidence,
+  type CollectorOptions,
+} from "../lib/evidence-collector";
 
 const router: IRouter = Router();
 
@@ -210,7 +221,7 @@ const CollectMachineEvidenceBody = z.object({
 router.post(
   "/competitions/:competitionId/evidence/collect",
   async (req, res): Promise<void> => {
-    const params = CreateEvidenceParams.safeParse(req.params);
+    const params = CollectMachineEvidenceParams.safeParse(req.params);
     const parsed = CollectMachineEvidenceBody.safeParse(req.body);
     if (!params.success || !parsed.success) {
       res.status(400).json({ error: "Invalid request." });
@@ -241,14 +252,17 @@ router.post(
     // Execute the command via the collector
     let result;
     try {
-      const { collectEvidence: runCollector } = await import("../lib/evidence-collector");
+      const { collectEvidence: runCollector } =
+        await import("../lib/evidence-collector");
       result = await runCollector({
         commandName: parsed.data.commandName,
         args: parsed.data.args,
         cwd: process.cwd(),
       });
     } catch (err: any) {
-      res.status(500).json({ error: "Collector execution failed.", detail: err.message });
+      res
+        .status(500)
+        .json({ error: "Collector execution failed.", detail: err.message });
       return;
     }
 

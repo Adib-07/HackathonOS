@@ -127,6 +127,53 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: deleteCompetition
+      tags: [competitions]
+      summary: Delete a competition workspace
+      description: Deletes the competition and cascades to its plans, tasks, evidence, teams, invites, shares, and intel records.
+      responses:
+        "200":
+          description: Deleted competition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompetitionDeletion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /competitions/{competitionId}/tasks:
+    parameters:
+      - name: competitionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: createTask
+      tags: [competitions]
+      summary: Create an ad-hoc task on the current plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskInput"
+      responses:
+        "201":
+          description: Created task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanTask"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /competitions/{competitionId}/plans:
     parameters:
       - name: competitionId
@@ -1102,7 +1149,7 @@ components:
           type: ["string", "null"]
         source:
           type: string
-          enum: [manual]
+          enum: [manual, machine]
         phaseSnapshot:
           type: string
         verificationMethodSnapshot:
@@ -1131,6 +1178,16 @@ components:
         - createdAt
         - updatedAt
     EvidenceDeletion:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+      required: [id, deleted]
+    CompetitionDeletion:
       type: object
       additionalProperties: false
       properties:
@@ -1432,6 +1489,9 @@ components:
           type: string
           enum:
             [VERIFIED_FACT, SOURCE_SUPPORTED, INFERENCE, HYPOTHESIS, UNKNOWN]
+        supportLevel:
+          type: string
+          enum: [ESTABLISHED, PARTIALLY_SUPPORTED, MISSING]
         evidenceGaps:
           type: array
           items:
@@ -1457,6 +1517,7 @@ components:
         - opportunity
         - risks
         - claimKind
+        - supportLevel
         - evidenceGaps
         - nextInvestigations
         - createdAt
@@ -1734,6 +1795,46 @@ components:
           type: string
           enum: [todo, in_progress, blocked, done, deferred]
       required: [status]
+    TaskInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+        description:
+          type: string
+          maxLength: 5000
+        phase:
+          type: string
+          enum:
+            [
+              intake,
+              problem,
+              research,
+              track_selection,
+              idea_selection,
+              specification,
+              architecture,
+              implementation,
+              testing,
+              security,
+              deployment,
+              demo,
+              pitch,
+              submission,
+            ]
+        priority:
+          type: string
+          enum: [critical, high, medium, low]
+        estimatedMinutes:
+          type: integer
+          minimum: 1
+        mandatory:
+          type: boolean
+      required: [title]
+      minProperties: 1
     PlanTask:
       type: object
       additionalProperties: false
