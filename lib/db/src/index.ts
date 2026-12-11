@@ -73,7 +73,8 @@ function getDb() {
 // Lazy getters - pool/db only created on first access
 export const pool = new Proxy({} as pg.Pool, {
   get(_target, prop) {
-    return getPool()[prop as keyof pg.Pool];
+    const value = getPool()[prop as keyof pg.Pool];
+    return typeof value === "function" ? value.bind(getPool()) : value;
   },
 });
 
