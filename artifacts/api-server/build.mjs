@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as esbuild } from "esbuild";
-import { access, rm, rename, writeFile } from "node:fs/promises";
+import { access, readdir, rm, rename, stat, writeFile } from "node:fs/promises";
 
 // Plugins may use `require` to resolve dependencies
 globalThis.require = createRequire(import.meta.url);
@@ -20,19 +20,30 @@ async function pathExists(dir) {
 
 async function buildAll() {
   const distDir = path.resolve(artifactDir, "dist");
-  const stagingDir = path.resolve(artifactDir, "dist.staging");
-  const oldDir = path.resolve(artifactDir, "dist.old");
+  // Unique per-process staging/old dirs so concurrent builds never
+  // clobber each other's staging trees.
+  const uniqueSuffix = `${process.pid}-${Date.now()}`;
+  const stagingDir = path.resolve(artifactDir, `dist.staging-${uniqueSuffix}`);
+  const oldDir = path.resolve(artifactDir, `dist.old-${uniqueSuffix}`);
+
+  // Remove staging/old trees left behind by long-dead builds. Anything
+  // younger than a minute might belong to a concurrent build, so leave
+  // it alone.
+  for (const entry of await readdir(artifactDir)) {
+    if (/^dist\.(staging|old)-/.test(entry)) {
+      const stale = path.resolve(artifactDir, entry);
+      const { mtimeMs } = await stat(stale).catch(() => ({ mtimeMs: 0 }));
+      if (Date.now() - mtimeMs > 60_000) {
+        await rm(stale, { recursive: true, force: true });
+      }
+    }
+  }
 
   // Build into a staging directory first so dist/ never disappears while
   // other processes (e.g. parallel test workers importing dist/app.mjs)
-  // are reading from it. The old dist is moved aside, staging takes its
-  // place, then the old tree is removed. dist/ is never left missing for
-  // more than the instant between the two renames.
+  // are reading from it. dist/ is left untouched until the new bundle is
+  // fully written.
   await rm(stagingDir, { recursive: true, force: true });
-
-  if (await pathExists(distDir)) {
-    await rename(distDir, oldDir);
-  }
 
   const isProduction = process.env.NODE_ENV === "production";
   const isVercel = process.env.VERCEL === "1";
@@ -159,17 +170,33 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     );
   }
 
-  // Atomically swap the staging tree into dist/. On macOS/Linux rename of
-  // a missing sibling to `dist` is a single syscall, so dist/ is absent
-  // for at most the instant between the two renames. On failure, restore
-  // the previous dist so a failed build never leaves the tree missing.
-  try {
-    await rename(stagingDir, distDir);
-  } catch (err) {
+  // Swap the staging tree into dist/. The previous dist is only moved
+  // aside now that the new bundle is complete, so dist/ is absent for at
+  // most the instant between the two renames. Retry a few times in case
+  // a concurrent build swapped a fresh dist in between our checks. On
+  // failure, restore the previous dist so a failed build never leaves
+  // the tree missing.
+  let swapped = false;
+  let lastErr;
+  for (let attempt = 0; attempt < 3 && !swapped; attempt++) {
+    try {
+      if (await pathExists(distDir)) {
+        await rename(distDir, oldDir);
+      }
+      await rename(stagingDir, distDir);
+      swapped = true;
+    } catch (err) {
+      lastErr = err;
+      // A concurrent build may have created dist/ or dist.old/ since our
+      // check; clear our displaced tree before the next attempt.
+      await rm(oldDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+  if (!swapped) {
     if (await pathExists(oldDir)) {
       await rename(oldDir, distDir).catch(() => {});
     }
-    throw err;
+    throw lastErr;
   }
 
   if (await pathExists(oldDir)) {
