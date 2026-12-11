@@ -287,9 +287,13 @@ export function EvidencePanel({
                           {EVIDENCE_TYPE_LABELS[item.type]}
                         </span>
                         <span className="evidence-item-source">
-                          {item.source === "manual"
-                            ? "Manually supplied"
-                            : <span className="evidence-item-source--machine">Machine collected</span>}
+                          {item.source === "manual" ? (
+                            "Manually supplied"
+                          ) : (
+                            <span className="evidence-item-source--machine">
+                              Machine collected
+                            </span>
+                          )}
                         </span>
                         {item.result === "failed" && (
                           <span className="evidence-item-badge evidence-item-badge-failed">
