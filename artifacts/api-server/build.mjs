@@ -2,16 +2,37 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as esbuild } from "esbuild";
-import { rm, writeFile } from "node:fs/promises";
+import { access, rm, rename, writeFile } from "node:fs/promises";
 
 // Plugins may use `require` to resolve dependencies
 globalThis.require = createRequire(import.meta.url);
 
 const artifactDir = path.dirname(fileURLToPath(import.meta.url));
 
+async function pathExists(dir) {
+  try {
+    await access(dir);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function buildAll() {
   const distDir = path.resolve(artifactDir, "dist");
-  await rm(distDir, { recursive: true, force: true });
+  const stagingDir = path.resolve(artifactDir, "dist.staging");
+  const oldDir = path.resolve(artifactDir, "dist.old");
+
+  // Build into a staging directory first so dist/ never disappears while
+  // other processes (e.g. parallel test workers importing dist/app.mjs)
+  // are reading from it. The old dist is moved aside, staging takes its
+  // place, then the old tree is removed. dist/ is never left missing for
+  // more than the instant between the two renames.
+  await rm(stagingDir, { recursive: true, force: true });
+
+  if (await pathExists(distDir)) {
+    await rename(distDir, oldDir);
+  }
 
   const isProduction = process.env.NODE_ENV === "production";
   const isVercel = process.env.VERCEL === "1";
@@ -30,7 +51,7 @@ async function buildAll() {
     platform: "node",
     bundle: true,
     format: "esm",
-    outdir: distDir,
+    outdir: stagingDir,
     outExtension: { ".js": ".mjs" },
     logLevel: "info",
     // Some packages may not be bundleable, so we externalize them, we can add more here as needed.
@@ -133,9 +154,26 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
 
   if (result.metafile) {
     await writeFile(
-      path.resolve(distDir, "metafile.json"),
+      path.resolve(stagingDir, "metafile.json"),
       JSON.stringify(result.metafile, null, 2),
     );
+  }
+
+  // Atomically swap the staging tree into dist/. On macOS/Linux rename of
+  // a missing sibling to `dist` is a single syscall, so dist/ is absent
+  // for at most the instant between the two renames. On failure, restore
+  // the previous dist so a failed build never leaves the tree missing.
+  try {
+    await rename(stagingDir, distDir);
+  } catch (err) {
+    if (await pathExists(oldDir)) {
+      await rename(oldDir, distDir).catch(() => {});
+    }
+    throw err;
+  }
+
+  if (await pathExists(oldDir)) {
+    await rm(oldDir, { recursive: true, force: true });
   }
 }
 
