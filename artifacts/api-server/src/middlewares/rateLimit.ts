@@ -129,18 +129,23 @@ export const writeRateLimiter = createRateLimiter({
 });
 
 /**
- * Middleware to apply rate limiter conditionally based on path
+ * Middleware to apply rate limiter conditionally based on path and optionally HTTP method
  */
 export function conditionalRateLimiter(
-  limiters: Array<{ paths: string | RegExp; limiter: RateLimitRequestHandler }>,
+  limiters: Array<{
+    paths: string | RegExp;
+    limiter: RateLimitRequestHandler;
+    methods?: string[];
+  }>,
 ): (req: Request, res: Response, next: NextFunction) => void {
   return (req: Request, res: Response, next: NextFunction): void => {
-    for (const { paths, limiter } of limiters) {
-      const match =
+    for (const { paths, limiter, methods } of limiters) {
+      const pathMatch =
         typeof paths === "string"
           ? req.path.startsWith(paths)
           : paths.test(req.path);
-      if (match) {
+      const methodMatch = methods ? methods.includes(req.method) : true;
+      if (pathMatch && methodMatch) {
         return limiter(req, res, next) as void;
       }
     }
@@ -153,8 +158,18 @@ export function conditionalRateLimiter(
  * Default conditional rate limiter applying appropriate limits per endpoint type
  */
 export const defaultConditionalRateLimiter = conditionalRateLimiter([
-  { paths: "/competitions", limiter: writeRateLimiter }, // POST /competitions
-  { paths: "/competitions", limiter: apiRateLimiter }, // GET /competitions, etc.
+  // Write operations on competitions (POST, PATCH, DELETE) - stricter limit
+  {
+    paths: "/competitions",
+    limiter: writeRateLimiter,
+    methods: ["POST", "PATCH", "PUT", "DELETE"],
+  },
+  // Read operations on competitions (GET) - standard limit
+  {
+    paths: "/competitions",
+    limiter: apiRateLimiter,
+    methods: ["GET"],
+  },
   { paths: "/plans", limiter: planGenerationRateLimiter }, // POST /plans
   { paths: "/evidence", limiter: writeRateLimiter }, // POST /evidence
   { paths: "/analysis", limiter: aiRateLimiter }, // POST /analysis (AI)

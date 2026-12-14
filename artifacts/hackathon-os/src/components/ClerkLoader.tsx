@@ -5,7 +5,8 @@ import {
   useRef,
   useCallback,
 } from "react";
-import { ClerkProvider, useAuth } from "@clerk/react";
+import { ClerkProvider, useAuth, useUser } from "@clerk/react";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
 
 interface ClerkLoaderProps {
   children: ReactNode;
@@ -68,13 +69,21 @@ function ClerkLoadedTracker({
   onLoaded: () => void;
   onLoadError: (error: Error) => void;
 }) {
-  const { isLoaded } = useAuth();
+  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  const { user } = useUser();
 
   useEffect(() => {
     if (isLoaded) {
       onLoaded();
+      // Set up the auth token getter for API calls
+      if (isSignedIn && userId && getToken) {
+        setAuthTokenGetter(() => getToken());
+      } else {
+        // Clear the auth token getter when signed out
+        setAuthTokenGetter(null);
+      }
     }
-  }, [isLoaded, onLoaded]);
+  }, [isLoaded, isSignedIn, userId, getToken, onLoaded]);
 
   // Note: useAuth doesn't expose loadError directly. We rely on the
   // error event listeners in the parent component for load failures.

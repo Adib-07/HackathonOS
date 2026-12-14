@@ -1,7 +1,18 @@
 import { z } from "zod";
 
 const serverEnvSchema = z.object({
-  DATABASE_URL: z.string().url(),
+  DATABASE_URL: z.string().refine(
+    (val) => {
+      // Accept both full PostgreSQL URLs (postgresql://...) and Neon identifiers (npg_...)
+      const isPostgresUrl = /^postgresql:\/\/|^postgres:\/\//.test(val);
+      const isNeonIdentifier = /^npg_[a-zA-Z0-9]+$/.test(val);
+      return isPostgresUrl || isNeonIdentifier;
+    },
+    {
+      message:
+        "DATABASE_URL must be a valid PostgreSQL URL or Neon identifier (npg_...)",
+    },
+  ),
   CLERK_SECRET_KEY: z.string().min(1),
   CLERK_PUBLISHABLE_KEY: z.string().min(1),
   LOG_LEVEL: z

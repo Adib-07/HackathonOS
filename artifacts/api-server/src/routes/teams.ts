@@ -510,57 +510,67 @@ router.get(
   },
 );
 
-// Validate invite link (public-ish, but requires auth middleware globally; allow token lookup)
-router.get("/invites/validate/:token", async (req, res): Promise<void> => {
-  const token = req.params.token;
-  const tokenHash = hashToken(token);
-  const [invite] = await db
-    .select()
-    .from(competitionInvitesTable)
-    .where(eq(competitionInvitesTable.tokenHash, tokenHash))
-    .limit(1);
-  if (!invite) {
-    res.status(404).json({ error: "Invalid invite." });
-    return;
-  }
-  if (
-    invite.revokedAt ||
-    (invite.expiresAt && invite.expiresAt < new Date()) ||
-    invite.uses >= invite.maxUses
-  ) {
-    res.status(400).json({ error: "Invite not usable." });
-    return;
-  }
-  res.json({
-    valid: true,
-    role: invite.role,
-    competitionId: invite.competitionId,
-  });
-});
+// PUBLIC ROUTER: These endpoints must be accessible without authentication
+// They are mounted separately in routes/index.ts BEFORE the auth middleware
+export const publicTeamsRouter: IRouter = Router();
 
-// Validate share link
-router.get("/share-links/validate/:token", async (req, res): Promise<void> => {
-  const token = req.params.token;
-  const tokenHash = hashToken(token);
-  const [link] = await db
-    .select()
-    .from(shareLinksTable)
-    .where(eq(shareLinksTable.tokenHash, tokenHash))
-    .limit(1);
-  if (!link) {
-    res.status(404).json({ error: "Invalid share link." });
-    return;
-  }
-  if (link.revokedAt || (link.expiresAt && link.expiresAt < new Date())) {
-    res.status(400).json({ error: "Share link not usable." });
-    return;
-  }
-  res.json({
-    valid: true,
-    scope: link.scope,
-    competitionId: link.competitionId,
-  });
-});
+// Validate invite link (public - no auth required)
+publicTeamsRouter.get(
+  "/invites/validate/:token",
+  async (req, res): Promise<void> => {
+    const token = req.params.token;
+    const tokenHash = hashToken(token);
+    const [invite] = await db
+      .select()
+      .from(competitionInvitesTable)
+      .where(eq(competitionInvitesTable.tokenHash, tokenHash))
+      .limit(1);
+    if (!invite) {
+      res.status(404).json({ error: "Invalid invite." });
+      return;
+    }
+    if (
+      invite.revokedAt ||
+      (invite.expiresAt && invite.expiresAt < new Date()) ||
+      invite.uses >= invite.maxUses
+    ) {
+      res.status(400).json({ error: "Invite not usable." });
+      return;
+    }
+    res.json({
+      valid: true,
+      role: invite.role,
+      competitionId: invite.competitionId,
+    });
+  },
+);
+
+// Validate share link (public - no auth required)
+publicTeamsRouter.get(
+  "/share-links/validate/:token",
+  async (req, res): Promise<void> => {
+    const token = req.params.token;
+    const tokenHash = hashToken(token);
+    const [link] = await db
+      .select()
+      .from(shareLinksTable)
+      .where(eq(shareLinksTable.tokenHash, tokenHash))
+      .limit(1);
+    if (!link) {
+      res.status(404).json({ error: "Invalid share link." });
+      return;
+    }
+    if (link.revokedAt || (link.expiresAt && link.expiresAt < new Date())) {
+      res.status(400).json({ error: "Share link not usable." });
+      return;
+    }
+    res.json({
+      valid: true,
+      scope: link.scope,
+      competitionId: link.competitionId,
+    });
+  },
+);
 
 // Join via invite token
 router.post("/invites/join/:token", async (req, res): Promise<void> => {

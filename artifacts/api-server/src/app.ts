@@ -49,24 +49,10 @@ app.use(
     dnsPrefetchControl: { allow: false },
     // Disable feature policy / permissions policy
     // (we don't use any features that need it)
-    // Content Security Policy
-    contentSecurityPolicy: {
-      directives: {
-        // Default to 'none' - no resources allowed by default
-        defaultSrc: ["'none'"],
-        // API responses are JSON, no scripts or styles needed
-        // Allow connecting to same origin for API calls
-        connectSrc: ["'self'"],
-        // No frames allowed
-        frameAncestors: ["'none'"],
-        // No plugins
-        objectSrc: ["'none'"],
-        // Base URI restricted to self
-        baseUri: ["'self'"],
-        // Form actions restricted to self
-        formAction: ["'self'"],
-      },
-    },
+    // Content Security Policy - DISABLED for API server
+    // API responses are JSON only; CSP is handled by vercel.json for all responses
+    // (including frontend static files which need permissive CSP for Clerk)
+    contentSecurityPolicy: false,
     // Cross-Origin Embedder Policy - require CORP for cross-origin resources
     crossOriginEmbedderPolicy: false, // API doesn't embed cross-origin resources
     // Cross-Origin Opener Policy
