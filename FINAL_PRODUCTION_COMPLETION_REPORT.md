@@ -14,15 +14,15 @@
 
 ## Phase 2 — Backup Verification ✅ Complete
 
-| Check | Result |
-| --- | --- |
-| Backup archive | `~/backups/hackathonos-prod-backup.dump` — PostgreSQL 18.7 custom format, 43.5K, 101 TOC entries |
-| Restore target | Disposable local database `hackathonos_restore_test` |
-| Restore result | Succeeded (19 benign errors only: `transaction_timeout` GUC from newer server + `neondb_owner` role absent locally) |
-| Tables restored | 14 public tables + `drizzle` schema |
-| Indexes | 42 verified |
-| Constraints | All FK constraints present |
-| Drizzle bookkeeping | 5 migration rows, hashes match `lib/db/drizzle/meta/_journal.json` |
+| Check               | Result                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Backup archive      | `~/backups/hackathonos-prod-backup.dump` — PostgreSQL 18.7 custom format, 43.5K, 101 TOC entries                    |
+| Restore target      | Disposable local database `hackathonos_restore_test`                                                                |
+| Restore result      | Succeeded (19 benign errors only: `transaction_timeout` GUC from newer server + `neondb_owner` role absent locally) |
+| Tables restored     | 14 public tables + `drizzle` schema                                                                                 |
+| Indexes             | 42 verified                                                                                                         |
+| Constraints         | All FK constraints present                                                                                          |
+| Drizzle bookkeeping | 5 migration rows, hashes match `lib/db/drizzle/meta/_journal.json`                                                  |
 
 **Conclusion:** The backup is valid and restorable. It can be trusted as a
 restore point.
@@ -33,13 +33,13 @@ Production target confirmed via Neon: project `hackathonos-prod`
 (`long-pond-80462367`), default branch `production` (`br-still-shape-bilui4hr`),
 PostgreSQL 18, region `aws-ap-southeast-1`.
 
-| Check | Result |
-| --- | --- |
-| Migrations applied | **All 5 (0000–0004)** — `drizzle.__drizzle_migrations` rows ids 1–5 |
-| Hash integrity | DB hashes match local journal / `.sql` file sha256 values |
-| Application tables | 15 tables present in `public` |
-| Data | **0 rows in every table** |
-| Genuinely pending migrations | **None** — no migration run is required |
+| Check                        | Result                                                              |
+| ---------------------------- | ------------------------------------------------------------------- |
+| Migrations applied           | **All 5 (0000–0004)** — `drizzle.__drizzle_migrations` rows ids 1–5 |
+| Hash integrity               | DB hashes match local journal / `.sql` file sha256 values           |
+| Application tables           | 15 tables present in `public`                                       |
+| Data                         | **0 rows in every table**                                           |
+| Genuinely pending migrations | **None** — no migration run is required                             |
 
 **Conclusion:** Production schema is fully migrated and tracked. The empty
 tables are the expected state for a fresh production database (the backup
@@ -69,13 +69,13 @@ Vercel.
 
 ## Deployment Readiness ✅ Verified locally (2026-12-13, clean tree except this report)
 
-| Gate | Result |
-| --- | --- |
-| `pnpm run typecheck` | ✅ 4/9 scoped projects, all Done |
-| `pnpm run build` | ✅ exits 0 — API bundle 4.5 MB, Vite frontend built (1,850 modules) |
-| `pnpm audit --prod --audit-level=high` | ✅ No known vulnerabilities |
-| `vercel.json` | ✅ rewrites, CSP headers, `maxDuration` 30s, output directory correct |
-| DB unit tests (historical, per FINAL_PRODUCTION_AUDIT.md) | ✅ 17/17 (`lib/db` migration-scripts) |
+| Gate                                                      | Result                                                                |
+| --------------------------------------------------------- | --------------------------------------------------------------------- |
+| `pnpm run typecheck`                                      | ✅ 4/9 scoped projects, all Done                                      |
+| `pnpm run build`                                          | ✅ exits 0 — API bundle 4.5 MB, Vite frontend built (1,850 modules)   |
+| `pnpm audit --prod --audit-level=high`                    | ✅ No known vulnerabilities                                           |
+| `vercel.json`                                             | ✅ rewrites, CSP headers, `maxDuration` 30s, output directory correct |
+| DB unit tests (historical, per FINAL_PRODUCTION_AUDIT.md) | ✅ 17/17 (`lib/db` migration-scripts)                                 |
 
 ## Production Deployment ❌ Not performed
 
@@ -91,12 +91,12 @@ steps above.
 
 ## Final Cleanup
 
-| Item | Action |
-| --- | --- |
-| Secrets | None printed or committed; all connection strings in docs use `<PASSWORD>` placeholders |
-| `.env` files | Untracked + gitignored |
+| Item                  | Action                                                                                                                            |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Secrets               | None printed or committed; all connection strings in docs use `<PASSWORD>` placeholders                                           |
+| `.env` files          | Untracked + gitignored                                                                                                            |
 | Disposable restore DB | `hackathonos_restore_test` is a local Postgres database outside the repo; drop with `dropdb hackathonos_restore_test` at any time |
-| Untracked report | `REPORT_SUMMARY.md` committed alongside this report |
+| Untracked report      | `REPORT_SUMMARY.md` committed alongside this report                                                                               |
 
 ---
 

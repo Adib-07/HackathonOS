@@ -50,36 +50,36 @@ postgresql://neondb_owner:<PASSWORD>@ep-autumn-frost-bi4c2xz5.c-5.ap-southeast-1
 
 Set these in **Vercel Dashboard → Project → Settings → Environment Variables → Production**:
 
-| Variable | Value | Source |
-|----------|-------|--------|
-| `DATABASE_URL` | **Pooled connection string** (from §1.1) | Neon Console → Project → Connection Details → Pooled connection |
-| `CLERK_SECRET_KEY` | `sk_live_...` | Clerk Dashboard → Production App → API Keys → Secret Key |
-| `CLERK_PUBLISHABLE_KEY` | `pk_live_...` | Clerk Dashboard → Production App → API Keys → Publishable Key |
-| `VITE_CLERK_PUBLISHABLE_KEY` | `pk_live_...` | **Same as `CLERK_PUBLISHABLE_KEY`** — frontend reads this at build time |
-| `BASE_PATH` | `/` | Fixed — app served at root |
-| `PORT` | `19678` | Fixed — local dev/preview only; ignored in Vercel serverless |
+| Variable                     | Value                                    | Source                                                                  |
+| ---------------------------- | ---------------------------------------- | ----------------------------------------------------------------------- |
+| `DATABASE_URL`               | **Pooled connection string** (from §1.1) | Neon Console → Project → Connection Details → Pooled connection         |
+| `CLERK_SECRET_KEY`           | `sk_live_...`                            | Clerk Dashboard → Production App → API Keys → Secret Key                |
+| `CLERK_PUBLISHABLE_KEY`      | `pk_live_...`                            | Clerk Dashboard → Production App → API Keys → Publishable Key           |
+| `VITE_CLERK_PUBLISHABLE_KEY` | `pk_live_...`                            | **Same as `CLERK_PUBLISHABLE_KEY`** — frontend reads this at build time |
+| `BASE_PATH`                  | `/`                                      | Fixed — app served at root                                              |
+| `PORT`                       | `19678`                                  | Fixed — local dev/preview only; ignored in Vercel serverless            |
 
 ### 2.2 Optional Environment Variables (Production Scope)
 
-| Variable | Value | Notes |
-|----------|-------|-------|
-| `LOG_LEVEL` | `info` | Or `warn`/`error` for less noise |
-| `OPENAI_API_KEY` | `sk-...` | Optional — only for AI generative features |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Optional — override for OpenAI-compatible gateway |
-| `OPENAI_MODEL` | `gpt-4o-mini` | Optional — defaults to `gpt-4o-mini` |
-| `SMTP_HOST` | `smtp.example.com` | Optional — required for team invitation emails |
-| `SMTP_PORT` | `587` | Optional |
-| `SMTP_USER` | `...` | Optional |
-| `SMTP_PASS` | `...` | Optional |
-| `SMTP_SECURE` | `false` | Optional |
-| `EMAIL_FROM` | `HackathonOS <noreply@yourdomain.com>` | Optional |
-| `INVITE_BASE_URL` | `https://hackathonos.vercel.app` | Optional — production URL for invitation links |
+| Variable          | Value                                  | Notes                                             |
+| ----------------- | -------------------------------------- | ------------------------------------------------- |
+| `LOG_LEVEL`       | `info`                                 | Or `warn`/`error` for less noise                  |
+| `OPENAI_API_KEY`  | `sk-...`                               | Optional — only for AI generative features        |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1`            | Optional — override for OpenAI-compatible gateway |
+| `OPENAI_MODEL`    | `gpt-4o-mini`                          | Optional — defaults to `gpt-4o-mini`              |
+| `SMTP_HOST`       | `smtp.example.com`                     | Optional — required for team invitation emails    |
+| `SMTP_PORT`       | `587`                                  | Optional                                          |
+| `SMTP_USER`       | `...`                                  | Optional                                          |
+| `SMTP_PASS`       | `...`                                  | Optional                                          |
+| `SMTP_SECURE`     | `false`                                | Optional                                          |
+| `EMAIL_FROM`      | `HackathonOS <noreply@yourdomain.com>` | Optional                                          |
+| `INVITE_BASE_URL` | `https://hackathonos.vercel.app`       | Optional — production URL for invitation links    |
 
 ### 2.3 Vercel-Specific Variables (Auto-set, do not override)
 
-| Variable | Value |
-|----------|-------|
-| `VERCEL` | `1` |
+| Variable     | Value        |
+| ------------ | ------------ |
+| `VERCEL`     | `1`          |
 | `VERCEL_ENV` | `production` |
 
 ---
@@ -97,13 +97,13 @@ Set these in **Vercel Dashboard → Project → Settings → Environment Variabl
 
 In **Clerk Dashboard → Application → Settings → Domains**:
 
-| Setting | Value |
-|---------|-------|
-| **Application URL** | `https://hackathonos.vercel.app` (or your custom domain) |
-| **Sign-in URL** | `https://hackathonos.vercel.app/sign-in` |
-| **Sign-up URL** | `https://hackathonos.vercel.app/sign-up` |
-| **After Sign-in URL** | `https://hackathonos.vercel.app/dashboard` |
-| **After Sign-up URL** | `https://hackathonos.vercel.app/dashboard` |
+| Setting               | Value                                                    |
+| --------------------- | -------------------------------------------------------- |
+| **Application URL**   | `https://hackathonos.vercel.app` (or your custom domain) |
+| **Sign-in URL**       | `https://hackathonos.vercel.app/sign-in`                 |
+| **Sign-up URL**       | `https://hackathonos.vercel.app/sign-up`                 |
+| **After Sign-in URL** | `https://hackathonos.vercel.app/dashboard`               |
+| **After Sign-up URL** | `https://hackathonos.vercel.app/dashboard`               |
 
 ### 3.3 Authorized Redirect URLs
 
@@ -116,6 +116,7 @@ https://hackathonos.vercel.app/__clerk/*
 ```
 
 If using a custom domain, also add:
+
 ```
 https://your-custom-domain.com/*
 https://your-custom-domain.com/api/__clerk/*
@@ -126,9 +127,9 @@ https://your-custom-domain.com/__clerk/*
 
 In **Clerk Dashboard → Application → API Keys**:
 
-| Key | Use For |
-|-----|---------|
-| **Secret Key** (`sk_live_...`) | Vercel `CLERK_SECRET_KEY` |
+| Key                                 | Use For                                                       |
+| ----------------------------------- | ------------------------------------------------------------- |
+| **Secret Key** (`sk_live_...`)      | Vercel `CLERK_SECRET_KEY`                                     |
 | **Publishable Key** (`pk_live_...`) | Vercel `CLERK_PUBLISHABLE_KEY` + `VITE_CLERK_PUBLISHABLE_KEY` |
 
 ---
@@ -136,6 +137,7 @@ In **Clerk Dashboard → Application → API Keys**:
 ## 4. Step-by-Step Configuration Order
 
 ### Step 1: Provision/Verify Neon Production Database
+
 - Project `hackathonos-prod` already exists with branch `production` (`br-still-shape-bilui4hr`)
 - Migrations 0000–0004 **already applied** (verified: `__drizzle_migrations` has 5 rows matching journal hashes)
 - Tables exist but are empty (0 rows each) — this is expected
@@ -225,15 +227,15 @@ Run full QA against `https://hackathonos.vercel.app` with disposable accounts.
 
 ## 5. Critical Rules (Never Violate)
 
-| Rule | Enforcement |
-|------|-------------|
-| **Migrations use direct connection only** | `pgbouncer=true` must be absent; hostname must not contain `-pooler` |
-| **Runtime uses pooled connection only** | Vercel `DATABASE_URL` must have `-pooler` host + `pgbouncer=true` |
-| **Never reuse direct string as runtime value** | Direct string is for one-time migration command only |
-| **Never commit `.env` or credentials** | `.env`, `.env.*` are gitignored |
-| **Never run `drizzle-kit push` against production** | Use `migrate` only; `push` can drop tables |
-| **Set `NODE_ENV=production` for migration commands** | Prevents fallback to localhost |
-| **Verify `DATABASE_URL_TEST` and `CI` are unset in migration terminal** | Guards against accidental test DB targeting |
+| Rule                                                                    | Enforcement                                                          |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| **Migrations use direct connection only**                               | `pgbouncer=true` must be absent; hostname must not contain `-pooler` |
+| **Runtime uses pooled connection only**                                 | Vercel `DATABASE_URL` must have `-pooler` host + `pgbouncer=true`    |
+| **Never reuse direct string as runtime value**                          | Direct string is for one-time migration command only                 |
+| **Never commit `.env` or credentials**                                  | `.env`, `.env.*` are gitignored                                      |
+| **Never run `drizzle-kit push` against production**                     | Use `migrate` only; `push` can drop tables                           |
+| **Set `NODE_ENV=production` for migration commands**                    | Prevents fallback to localhost                                       |
+| **Verify `DATABASE_URL_TEST` and `CI` are unset in migration terminal** | Guards against accidental test DB targeting                          |
 
 ---
 
