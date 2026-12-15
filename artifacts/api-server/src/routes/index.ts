@@ -10,7 +10,7 @@ const router: IRouter = Router();
 
 router.use(healthRouter);
 // Public routes (no auth required)
-router.use(publicTeamsRouter);
+router.use("/teams", publicTeamsRouter);
 // Protected routes (auth required)
 router.use(requireAuthenticatedUser, competitionsRouter);
 router.use(requireAuthenticatedUser, evidenceRouter);
