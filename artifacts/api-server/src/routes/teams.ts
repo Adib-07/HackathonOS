@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type RequestHandler } from "express";
 import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -10,6 +10,7 @@ import {
   db,
 } from "@workspace/db";
 import { createEmailProviderFromEnv, type EmailMessage } from "../lib/email";
+import { requireAuthenticatedUser } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -572,8 +573,8 @@ publicTeamsRouter.get(
   },
 );
 
-// Join via invite token
-router.post("/invites/join/:token", async (req, res): Promise<void> => {
+// Join via invite token (requires auth - mounted on publicTeamsRouter with auth middleware)
+const joinInviteHandler = async (req, res): Promise<void> => {
   const token = req.params.token;
   const userId = res.locals.userId as string;
   const tokenHash = hashToken(token);
@@ -619,6 +620,8 @@ router.post("/invites/join/:token", async (req, res): Promise<void> => {
     .set({ uses: invite.uses + 1 })
     .where(eq(competitionInvitesTable.id, invite.id));
   res.json({ ok: true, competitionId: invite.competitionId });
-});
+};
+
+publicTeamsRouter.post("/invites/join/:token", requireAuthenticatedUser as RequestHandler, joinInviteHandler);
 
 export default router;
