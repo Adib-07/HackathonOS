@@ -178,9 +178,12 @@ test("Accepting an invite makes the user an active member", async () => {
   );
   const { token, invite } = await createRes.json();
 
-  const validateRes = await fetch(`${baseUrl}/api/teams/invites/validate/${token}`, {
-    headers: authHeaders(ownerId),
-  });
+  const validateRes = await fetch(
+    `${baseUrl}/api/teams/invites/validate/${token}`,
+    {
+      headers: authHeaders(ownerId),
+    },
+  );
   assert.equal(validateRes.status, 200);
   const validateData = await validateRes.json();
   assert.equal(validateData.valid, true);
@@ -455,9 +458,12 @@ test("Validating a share link returns valid", async () => {
   );
   const { token } = await createRes.json();
 
-  const res = await fetch(`${baseUrl}/api/teams/share-links/validate/${token}`, {
-    headers: authHeaders(ownerId),
-  });
+  const res = await fetch(
+    `${baseUrl}/api/teams/share-links/validate/${token}`,
+    {
+      headers: authHeaders(ownerId),
+    },
+  );
   assert.equal(res.status, 200);
   const data = await res.json();
   assert.equal(data.valid, true);
@@ -484,15 +490,21 @@ test("Owner can revoke a share link", async () => {
 });
 
 test("Share link validate returns 404 for unknown token", async () => {
-  const res = await fetch(`${baseUrl}/api/teams/share-links/validate/unknown-token`, {
-    headers: authHeaders(ownerId),
-  });
+  const res = await fetch(
+    `${baseUrl}/api/teams/share-links/validate/unknown-token`,
+    {
+      headers: authHeaders(ownerId),
+    },
+  );
   assert.equal(res.status, 404);
 });
 
 test("Invite validate returns 404 for unknown token", async () => {
-  const res = await fetch(`${baseUrl}/api/teams/invites/validate/unknown-token`, {
-    headers: authHeaders(ownerId),
-  });
+  const res = await fetch(
+    `${baseUrl}/api/teams/invites/validate/unknown-token`,
+    {
+      headers: authHeaders(ownerId),
+    },
+  );
   assert.equal(res.status, 404);
 });
