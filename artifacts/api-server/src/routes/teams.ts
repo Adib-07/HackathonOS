@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import express from "express";
 import { Router, type IRouter, type RequestHandler } from "express";
 import { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
@@ -574,8 +575,8 @@ publicTeamsRouter.get(
 );
 
 // Join via invite token (requires auth - mounted on publicTeamsRouter with auth middleware)
-const joinInviteHandler = async (req, res): Promise<void> => {
-  const token = req.params.token;
+const joinInviteHandler = async (req: express.Request, res: express.Response): Promise<void> => {
+  const token = req.params.token as string;
   const userId = res.locals.userId as string;
   const tokenHash = hashToken(token);
   const [invite] = await db
