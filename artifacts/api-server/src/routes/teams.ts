@@ -575,7 +575,10 @@ publicTeamsRouter.get(
 );
 
 // Join via invite token (requires auth - mounted on publicTeamsRouter with auth middleware)
-const joinInviteHandler = async (req: express.Request, res: express.Response): Promise<void> => {
+const joinInviteHandler = async (
+  req: express.Request,
+  res: express.Response,
+): Promise<void> => {
   const token = req.params.token as string;
   const userId = res.locals.userId as string;
   const tokenHash = hashToken(token);
@@ -623,6 +626,10 @@ const joinInviteHandler = async (req: express.Request, res: express.Response): P
   res.json({ ok: true, competitionId: invite.competitionId });
 };
 
-publicTeamsRouter.post("/invites/join/:token", requireAuthenticatedUser as RequestHandler, joinInviteHandler);
+publicTeamsRouter.post(
+  "/invites/join/:token",
+  requireAuthenticatedUser as RequestHandler,
+  joinInviteHandler,
+);
 
 export default router;
