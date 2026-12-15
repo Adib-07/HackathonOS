@@ -59,7 +59,7 @@ test("health endpoint returns 200 with security headers", async () => {
   assert.equal(res.status, 200);
   assert.equal(res.json?.status, "ok");
 
-  // Check security headers
+  // Check security headers (CSP intentionally disabled for Clerk compatibility)
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
   assert.equal(res.headers.get("x-frame-options"), "DENY");
   assert.equal(
@@ -69,21 +69,8 @@ test("health endpoint returns 200 with security headers", async () => {
   assert.equal(res.headers.get("x-powered-by"), null);
   assert.equal(res.headers.get("cross-origin-opener-policy"), "same-origin");
   assert.equal(res.headers.get("cross-origin-resource-policy"), "same-origin");
-  // CSP should be present
-  const csp = res.headers.get("content-security-policy");
-  assert.ok(csp, "Content-Security-Policy header should be present");
-  assert.ok(
-    csp.includes("default-src 'none'"),
-    "CSP should have default-src 'none'",
-  );
-  assert.ok(
-    csp.includes("frame-ancestors 'none'"),
-    "CSP should have frame-ancestors 'none'",
-  );
-  assert.ok(
-    csp.includes("connect-src 'self'"),
-    "CSP should allow connect-src 'self'",
-  );
+  // CSP is intentionally disabled to allow Clerk JS to load in production
+  assert.equal(res.headers.get("content-security-policy"), null);
 });
 
 test("unauthenticated API endpoints return 401", async () => {

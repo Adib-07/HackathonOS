@@ -178,7 +178,7 @@ test("Accepting an invite makes the user an active member", async () => {
   );
   const { token, invite } = await createRes.json();
 
-  const validateRes = await fetch(`${baseUrl}/api/invites/validate/${token}`, {
+  const validateRes = await fetch(`${baseUrl}/api/teams/invites/validate/${token}`, {
     headers: authHeaders(ownerId),
   });
   assert.equal(validateRes.status, 200);
@@ -186,7 +186,7 @@ test("Accepting an invite makes the user an active member", async () => {
   assert.equal(validateData.valid, true);
   assert.equal(validateData.role, "viewer");
 
-  const joinRes = await fetch(`${baseUrl}/api/invites/join/${token}`, {
+  const joinRes = await fetch(`${baseUrl}/api/teams/invites/join/${token}`, {
     method: "POST",
     headers: authHeaders(viewerId),
   });
@@ -219,12 +219,12 @@ test("Joining an already-used invite returns 409", async () => {
   );
   const { token } = await createRes.json();
 
-  await fetch(`${baseUrl}/api/invites/join/${token}`, {
+  await fetch(`${baseUrl}/api/teams/invites/join/${token}`, {
     method: "POST",
     headers: authHeaders(memberId),
   });
 
-  const second = await fetch(`${baseUrl}/api/invites/join/${token}`, {
+  const second = await fetch(`${baseUrl}/api/teams/invites/join/${token}`, {
     method: "POST",
     headers: authHeaders(memberId),
   });
@@ -455,7 +455,7 @@ test("Validating a share link returns valid", async () => {
   );
   const { token } = await createRes.json();
 
-  const res = await fetch(`${baseUrl}/api/share-links/validate/${token}`, {
+  const res = await fetch(`${baseUrl}/api/teams/share-links/validate/${token}`, {
     headers: authHeaders(ownerId),
   });
   assert.equal(res.status, 200);
@@ -484,14 +484,14 @@ test("Owner can revoke a share link", async () => {
 });
 
 test("Share link validate returns 404 for unknown token", async () => {
-  const res = await fetch(`${baseUrl}/api/share-links/validate/unknown-token`, {
+  const res = await fetch(`${baseUrl}/api/teams/share-links/validate/unknown-token`, {
     headers: authHeaders(ownerId),
   });
   assert.equal(res.status, 404);
 });
 
 test("Invite validate returns 404 for unknown token", async () => {
-  const res = await fetch(`${baseUrl}/api/invites/validate/unknown-token`, {
+  const res = await fetch(`${baseUrl}/api/teams/invites/validate/unknown-token`, {
     headers: authHeaders(ownerId),
   });
   assert.equal(res.status, 404);
